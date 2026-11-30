@@ -8,7 +8,7 @@ from constants import Phase
 class CreateGameIn(BaseModel):
     turns: int = Field(ge=1, le=20)
     turn_seconds: int = Field(ge=10, le=3600)
-    startups_count: int = Field(default=5, ge=1, le=12)
+    startup_slugs: List[str]
 
 
 class CreateGameOut(BaseModel):

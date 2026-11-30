@@ -254,3 +254,101 @@ button, input { font: inherit; }
 .trade-card .trade-shares { font-size: 1.5rem; }
 .trade-card .step { width: 48px; height: 48px; }
 @media (max-width: 800px) { .qr-figure { width: min(70vw, 340px); } }
+
+
+/* Сетка для экрана ведущего */
+.host-dashboard {
+  display: grid;
+  grid-template-columns: minmax(350px, 1fr) 1.2fr;
+  gap: 24px;
+  max-width: 1200px;
+  margin: 0 auto;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .host-dashboard {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Стили для редактора контента */
+.editor-list {  display: flex;  gap: 10px;  margin-bottom: 12px;}
+.editor-list select {  flex: 1;  padding: 8px 12px;  border-radius: var(--radius);  border: 1px solid var(--line);  background: var(--card);  color: var(--ink);  font-family: inherit;}
+.editor-array-item {  display: flex;  gap: 8px;  align-items: center;  margin-bottom: 6px;}
+.editor-array-item input[type="number"] {  width: 70px;}
+.editor-array-item input[type="text"],
+.editor-array-item input:not([type]) {  flex: 1;}
+.editor-actions {  display: flex;  gap: 10px;  margin-top: 10px;}
+.btn.secondary {  background: transparent;  color: var(--ink);  border: 1px solid var(--line);}
+.btn.small {  min-height: 36px;  padding: 6px 12px;  font-size: 0.9rem;  width: auto; }
+.btn.danger {  background: transparent;  color: #B3261E;  border: 1px solid #B3261E;  min-height: 36px;  padding: 6px 12px;  font-size: 0.9rem;  width: auto; }
+fieldset.content-block { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; margin: 0;}
+fieldset.content-block legend { font-weight: 600; padding: 0 6px; color: var(--muted); }
+
+/* Стили для списка стартапов */
+.startup-details {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 10px;
+  background: var(--card);
+}
+
+.startup-details summary {
+  cursor: pointer;
+  font-weight: 600;
+  user-select: none;
+  color: var(--ink);
+  outline: none;
+}
+
+.startup-list {
+  max-height: 250px;
+  overflow-y: auto;
+  margin-top: 10px;
+  padding-right: 5px; /* Место под скроллбар */
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.startup-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  padding: 6px;
+  border-radius: 6px;
+  transition: background 0.2s;
+}
+
+.startup-item:hover {
+  background: rgba(0, 0, 0, 0.05);
+}
+
+/* Жестко фиксируем размер чекбокса, чтобы глобальные стили его не ломали */
+.startup-item input[type="checkbox"] {
+  width: 20px !important;
+  height: 20px !important;
+  margin: 0;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.startup-item span {
+  flex: 1;
+  font-size: 1rem;
+}
+
+.startup-item small {
+  color: var(--muted);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.startup-controls {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 8px;
+  margin-top: 10px;
+}

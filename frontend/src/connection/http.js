@@ -22,6 +22,7 @@ export async function request(path, { method = 'GET', token, body } = {}) {
     res = await fetch(`${API_BASE}${path}`, {
       method,
       headers,
+      credentials: 'include',  // отправляем и принимаем куки
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {

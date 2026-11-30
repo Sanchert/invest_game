@@ -1,34 +1,31 @@
 import os
 
-from sqlalchemy import create_engine
-from sqlalchemy.engine import make_url
-from sqlalchemy.exc import ArgumentError
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
+from pathlib import Path
 
-from config import database_url, describe_env
+# Определяем путь к базе данных (рядом с папкой backend)
+DB_APTH = Path(__file__).parent.parent/"game.db"
 
-# No built-in credentials: everything comes from the environment (.env).
-_url = database_url(os.environ)
-try:
-    make_url(_url)
-except ArgumentError:
-    raise RuntimeError(
-        "The database URL is not valid. Variables visible inside the backend container:\n"
-        + describe_env(os.environ)
-        + "\nIf POSTGRES_USER / POSTGRES_PASSWORD / POSTGRES_DB are MISSING, "
-        "docker-compose.yml is not passing them to the backend "
-        "(see backend.environment in the current docker-compose.yml). "
-        "If DATABASE_URL is the only one set, its password probably contains "
-        "special characters (@ # / $ %): set the POSTGRES_* variables instead."
-    ) from None
+# Используем SQLite. check_same_thread=False нужен для работы с FastAPI (многопоточность)
+engine = create_engine(
+    f"sqlite:///{DB_APTH}",
+    connect_args={"check_same_thread": False},
+    pool_pre_ping=True
+)
 
-engine = create_engine(database_url(os.environ), pool_pre_ping=True)
+# Включаем WAL (Write-Ahead Logging) и внешние ключи для SQLite при каждом подключении
+@event.listens_for(engine, "connect")
+def set_sqlite_pragma(dbapi_connection, connection_record):
+    cursor = dbapi_connection.cursor()
+    cursor.execute("PRAGMA journal_mode=WAL;")
+    cursor.execute("PRAGMA foreign_keys=ON;")
+    cursor.close()
+
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
-
 
 class Base(DeclarativeBase):
     pass
-
 
 def get_db():
     db = SessionLocal()

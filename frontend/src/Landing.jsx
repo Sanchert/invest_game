@@ -1,32 +1,82 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import CopyButton from './CopyButton.jsx';
 import { api, isLocalOnly, useServerAddress, useServerConfig } from './connection/index.js';
 import Field, { message } from './Field.jsx';
 import JoinForm from './JoinForm.jsx';
+import ContentEditor from './ContentEditor.jsx';
 import LanguageSwitcher from './LanguageSwitcher.jsx';
 import { useT } from './strings.js';
 import { validateGameForm } from './validation.js';
+import { useAuth } from './hooks/useAuth.js';
 
 const STORAGE_KEY = 'host_form_values';
 
 function HostForm() {
   const t = useT();
+  
+  // --- 1. Состояния для стартапов ---
+  const [availableStartups, setAvailableStartups] = useState([]);
+  const [selectedSlugs, setSelectedSlugs] = useState([]);
+
   const loadDefault = () => {
     const saved = sessionStorage.getItem(STORAGE_KEY);
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        if (parsed.turns && parsed.minutes && parsed.seconds && parsed.startups) return parsed;
+        // Убрали проверку на parsed.startups, так как теперь это массив
+        if (parsed.turns && parsed.minutes && parsed.seconds) return parsed;
       } catch {}
     }
-    return { turns: '3', minutes: '10', seconds: '0', startups: '5' };
+    return { turns: '3', minutes: '10', seconds: '0' };
   };
+  
   const [values, setValues] = useState(loadDefault);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const config = useServerConfig();
-  const library = { turnsAvailable: config.turns_available, startupsAvailable: config.startups_available };
-  const { errors, valid, turnSeconds, totalSeconds } = validateGameForm(values, library);
+  
+  // Загружаем список всех стартапов при старте
+  useEffect(() => {
+    fetch('/api/startups', { credentials: 'include' })
+      .then(res => res.json())
+      .then(data => {
+        setAvailableStartups(data);
+        // По умолчанию выбираем все стартапы
+        setSelectedSlugs(data.map(s => s.slug));
+      })
+      .catch(() => setError('Не удалось загрузить список стартапов'));
+  }, []);
+
+  // Считаем максимальный ход среди ВЫБРАННЫХ стартапов
+  const maxTurnAvailable = useMemo(() => {
+    if (selectedSlugs.length === 0) return 0;
+    const selected = availableStartups.filter(s => selectedSlugs.includes(s.slug));
+    return Math.max(...selected.map(s => s.prices.length - 1));
+  }, [selectedSlugs, availableStartups]);
+
+  // Следим, чтобы введенное количество ходов не превышало лимит выбранных стартапов
+  useEffect(() => {
+    const currentTurns = parseInt(values.turns) || 1;
+    if (maxTurnAvailable > 0 && currentTurns > maxTurnAvailable) {
+      setValues(v => ({ ...v, turns: String(maxTurnAvailable) }));
+    }
+  }, [maxTurnAvailable]);
+
+  const toggleStartup = (slug) => {
+    setSelectedSlugs(prev => 
+      prev.includes(slug) ? prev.filter(s => s !== slug) : [...prev, slug]
+    );
+  };
+
+  const library = { turnsAvailable: maxTurnAvailable || config.turns_available, startupsAvailable: availableStartups.length || config.startups_available };
+  
+  // Создаем объект для валидации, подставляя длину выбранных стартапов
+  const validationValues = { ...values, startups: selectedSlugs.length };
+  const { errors, valid, turnSeconds, totalSeconds } = validateGameForm(validationValues, library);
+  
+  // Дополнительная валидация: должен быть выбран хотя бы 1 стартап
+  const isFormValid = valid && selectedSlugs.length > 0;
+
   const set = (name) => (event) => setValues((prev) => ({ ...prev, [name]: event.target.value }));
 
   useEffect(() => {
@@ -35,14 +85,15 @@ function HostForm() {
 
   const submit = async (event) => {
     event.preventDefault();
-    if (!valid || busy) return;
+    if (!isFormValid || busy) return;
     setBusy(true);
     setError('');
     try {
+      // Отправляем новый формат
       const game = await api.createGame({
         turns: Number(values.turns),
         turn_seconds: turnSeconds,
-        startups_count: Number(values.startups),
+        startup_slugs: selectedSlugs, // <--- Массив выбранных слагов
       });
       window.location.assign(`/board/${game.room_code}`);
     } catch (err) {
@@ -52,17 +103,21 @@ function HostForm() {
   };
 
   const durationError = errors.duration || errors.minutes || errors.seconds;
+
   return (
     <form className="panel" onSubmit={submit} noValidate>
       <h2>{t('hostTitle')}</h2>
       <p className="muted">{t('hostText')}</p>
-      {library.turnsAvailable > 0 && (
+      
+      {maxTurnAvailable > 0 && (
         <p className="field-hint">
-          {t('libraryHint', { turns: library.turnsAvailable, startups: library.startupsAvailable })}
+          Доступно ходов: {maxTurnAvailable}. Выбрано стартапов: {selectedSlugs.length} из {availableStartups.length}.
         </p>
       )}
+
       <Field id="host-turns" label={t('turns')} inputMode="numeric" value={values.turns}
         onChange={set('turns')} error={errors.turns} />
+        
       <fieldset className="field">
         <legend>{t('turnLength')}</legend>
         <div className="inline">
@@ -73,11 +128,50 @@ function HostForm() {
         </div>
         {errors.duration && <p className="field-error" aria-live="polite">{message(durationError, t)}</p>}
       </fieldset>
-      <Field id="host-startups" label={t('startupCount')} inputMode="numeric" value={values.startups}
-        onChange={set('startups')} error={errors.startups} />
+
+      {/* --- Список стартапов с чекбоксами --- */}
+      <details className="startup-details">
+        <summary>
+          Стартапы в игре (выбрано {selectedSlugs.length} из {availableStartups.length})
+        </summary>
+
+        <div className="startup-controls">
+          <button 
+            type="button" 
+            className="btn secondary small" 
+            onClick={() => setSelectedSlugs(availableStartups.map(s => s.slug))}
+          >
+            Выбрать все
+          </button>
+          <button 
+            type="button" 
+            className="btn secondary small" 
+            onClick={() => setSelectedSlugs([])}
+          >
+            Снять все
+          </button>
+        </div>
+
+        <div className="startup-list">
+          {availableStartups.map(s => (
+            <label key={s.slug} className="startup-item">
+              <input 
+                type="checkbox" 
+                checked={selectedSlugs.includes(s.slug)} 
+                onChange={() => toggleStartup(s.slug)} 
+              />
+              <span>{s.name}</span>
+              <small>{s.prices.length - 1} ходов</small>
+            </label>
+          ))}
+        </div>
+      </details>
+
       {valid && <p className="field-hint">{t('gameLasts', { n: Math.max(1, Math.round(totalSeconds / 60)) })}</p>}
       {error && <p className="error" role="alert">{error}</p>}
-      <button className="btn primary" disabled={!valid || busy}>{t('createGame')}</button>
+      {selectedSlugs.length === 0 && <p className="error">Выберите хотя бы один стартап.</p>}
+      
+      <button className="btn primary" disabled={!isFormValid || busy}>{t('createGame')}</button>
     </form>
   );
 }
@@ -99,6 +193,10 @@ function AddressBar() {
 
 export default function Landing() {
   const t = useT();
+  const auth = useAuth();
+  // ДОБАВЛЯЕМ КЛЮЧ ДЛЯ ОБНОВЛЕНИЯ:
+  const [refreshKey, setRefreshKey] = useState(0);
+
   return (
     <div className="landing">
       <div className="landing-header">
@@ -107,8 +205,20 @@ export default function Landing() {
       </div>
       <AddressBar />
       <div className="landing-grid">
-        <JoinForm onJoined={(room) => window.location.assign(`/play/${room}`)} />
-        <HostForm />
+        {auth.role === 'host' ? (
+          <div className="host-dashboard">
+            <div className="host-col">
+              {/* key={refreshKey} заставит HostForm перезагрузиться и заново запросить список */}
+              <HostForm key={refreshKey} />
+            </div>
+            <div className="host-col">
+              {/* Передаем функцию, которая увеличит ключ при сохранении */}
+              <ContentEditor onRefresh={() => setRefreshKey(k => k + 1)} />
+            </div>
+          </div>
+        ) : (
+          <JoinForm onJoined={(room) => window.location.assign(`/play/${room}`)} />
+        )}
       </div>
     </div>
   );

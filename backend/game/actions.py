@@ -19,15 +19,36 @@ from presence import presence
 from schemas import InsiderBought, InsiderOut
 
 
-def create_game(db: Session, turns: int, turn_seconds: int, startups_count: int) -> Game:
+def create_game(db: Session, turns: int, turn_seconds: int, startup_slugs: list[str]) -> Game:
     rng = random.SystemRandom()
-    library = db.execute(select(Startup.id, Startup.last_turn)).all()
-    if len(library) < startups_count:
-        raise GameError(ErrorCode.NOT_ENOUGH_STARTUPS,
-                        f"The library has only {len(library)} startups.", 422)
-    chosen = rng.sample(library, startups_count)
-    chosen_ids = [row[0] for row in chosen]
-    turns_total = rules.effective_turns(turns, [row[1] for row in chosen])
+    
+    if not startup_slugs:
+        raise GameError(ErrorCode.NOT_ENOUGH_STARTUPS, "No startups selected.", 422)
+
+    # 1. Запрашиваем из БД только выбранные стартапы
+    library = db.execute(
+        select(Startup.id, Startup.last_turn, Startup.slug)
+        .where(Startup.slug.in_(startup_slugs))
+    ).all()
+
+    # 2. Проверяем, что все выбранные slug существуют (вдруг ведущий передал фейковый)
+    found_slugs = {row[2] for row in library}
+    missing = set(startup_slugs) - found_slugs
+    if missing:
+        raise GameError(
+            ErrorCode.NOT_ENOUGH_STARTUPS,
+            f"Startups not found: {', '.join(missing)}", 
+            422
+        )
+
+    # 3. Достаем ID и количество ходов для каждого стартапа
+    chosen_ids = [row[0] for row in library]
+    last_turns = [row[1] for row in library]
+    
+    # 4. Рассчитываем итоговое количество ходов (движок обрежет запрошенные ходы до максимума)
+    turns_total = rules.effective_turns(turns, last_turns)
+
+    # 5. Создаем игру и генерируем уникальный код комнаты
     for _ in range(10):
         game = Game(room_code=rules.make_room_code(rng), turns_total=turns_total,
                     turn_seconds=turn_seconds)
@@ -39,8 +60,11 @@ def create_game(db: Session, turns: int, turn_seconds: int, startups_count: int)
             db.rollback()
     else:
         raise GameError(ErrorCode.INTERNAL, "Could not allocate a room code.", 500)
+
+    # 6. Привязываем выбранные стартапы к игре
     for sid in chosen_ids:
         db.add(GameStartup(game_id=game.id, startup_id=sid))
+        
     db.commit()
     return game
 

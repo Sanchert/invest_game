@@ -1,0 +1,272 @@
+import { useState, useEffect } from 'react';
+import ActiveGames from './ActiveGames.jsx';
+
+export default function ContentEditor({ onRefresh }) {
+  const [startups, setStartups] = useState([]);
+  const [selectedSlug, setSelectedSlug] = useState('');
+  const [form, setForm] = useState(null);
+  const [status, setStatus] = useState({ type: '', msg: '' });
+
+  // Теперь возвращает данные, чтобы вызывающий код мог сразу ими воспользоваться
+  const fetchStartups = async () => {
+    try {
+      const res = await fetch('/api/startups', { credentials: 'include' });
+      const data = await res.json();
+      setStartups(data);
+      return data;
+    } catch {
+      setStatus({ type: 'error', msg: 'Не удалось загрузить список' });
+      return [];
+    }
+  };
+
+  const selectStartup = (slug, list = startups) => {
+    const found = list.find(s => s.slug === slug);
+    if (found) {
+      setForm(JSON.parse(JSON.stringify(found)));
+      setSelectedSlug(slug);
+      setStatus({ type: '', msg: '' });
+    }
+  };
+
+  const createNew = () => {
+    setForm({
+      slug: '',
+      name: '',
+      description: '',
+      prices: [10, 20],
+      news: [],
+      insiders: []
+    });
+    setSelectedSlug('');
+    setStatus({ type: '', msg: '' });
+  };
+
+  useEffect(() => {
+    fetchStartups().then(data => {
+      if (data.length > 0) selectStartup(data[0].slug, data);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleChange = (field, value) => setForm(prev => ({ ...prev, [field]: value }));
+
+  const updateArrayItem = (arrayName, index, field, value) => {
+    setForm(prev => {
+      const newArray = [...prev[arrayName]];
+      newArray[index] = { ...newArray[index], [field]: value };
+      return { ...prev, [arrayName]: newArray };
+    });
+  };
+
+  const addArrayItem = (arrayName, defaultItem) => {
+    setForm(prev => ({ ...prev, [arrayName]: [...prev[arrayName], defaultItem] }));
+  };
+
+  const removeArrayItem = (arrayName, index) => {
+    setForm(prev => {
+      const newArray = [...prev[arrayName]];
+      newArray.splice(index, 1);
+      return { ...prev, [arrayName]: newArray };
+    });
+  };
+
+  const handleSave = async () => {
+    setStatus({ type: 'loading', msg: 'Сохранение...' });
+    try {
+      const res = await fetch('/api/startups', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(form)
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.message || 'Ошибка сохранения');
+      }
+
+      const data = await fetchStartups();
+      const savedSlug = form.slug;
+      // Перевыбираем сохранённый стартап (важно для нового) или первый из списка
+      if (data.length > 0) {
+        const target = data.find(s => s.slug === savedSlug) || data[0];
+        selectStartup(target.slug, data);
+      }
+      setStatus({ type: 'success', msg: 'Сохранено успешно!' });
+      if (onRefresh) onRefresh();
+    } catch (err) {
+      setStatus({ type: 'error', msg: err.message });
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!selectedSlug) return;
+    if (!window.confirm(`Вы уверены, что хотите навсегда удалить стартап "${form.name}"?`)) return;
+
+    setStatus({ type: 'loading', msg: 'Удаление...' });
+    try {
+      const res = await fetch(`/api/startups/${selectedSlug}`, {
+        method: 'DELETE',
+        credentials: 'include'
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.message || 'Ошибка удаления');
+      }
+
+      // Сначала обновляем список, потом решаем, что показать в форме
+      const data = await fetchStartups();
+      setSelectedSlug('');
+
+      if (data.length > 0) {
+        selectStartup(data[0].slug, data);
+      } else {
+        createNew(); // список пуст — открываем пустую форму для создания
+      }
+
+      // Статус ставим после selectStartup/createNew, т.к. они сбрасывают его в пустой
+      setStatus({ type: 'success', msg: 'Стартап удалён' });
+      if (onRefresh) onRefresh();
+    } catch (err) {
+      setStatus({ type: 'error', msg: err.message });
+    }
+  };
+
+  if (!form) {
+    return <div className="panel">Загрузка библиотеки...</div>;
+  }
+
+  const maxTurn = form.prices.length - 1;
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      <ActiveGames onRefresh={fetchStartups} />
+      <div className="panel">
+        <h2>Управление стартапами</h2>
+
+        {status.msg && (
+          <div style={{
+            padding: '10px',
+            borderRadius: 'var(--radius)',
+            background: status.type === 'error' ? '#fdecea' : '#e8f5e9',
+            color: status.type === 'error' ? '#B3261E' : '#2E7D32',
+            fontWeight: 600,
+            marginBottom: '10px'
+          }}>
+            {status.msg}
+          </div>
+        )}
+
+        <div className="editor-list">
+          <select value={selectedSlug} onChange={(e) => selectStartup(e.target.value, startups)}>
+            <option value="" disabled>Выберите стартап</option>
+            {startups.map(s => (
+              <option key={s.slug} value={s.slug}>{s.name} ({s.slug})</option>
+            ))}
+          </select>
+          <button className="btn secondary small" onClick={createNew}>+ Новый</button>
+        </div>
+
+        <label className="field">
+          <span>Slug (уникальный ID)</span>
+          <input value={form.slug} onChange={e => handleChange('slug', e.target.value)} disabled={!!selectedSlug} placeholder="my-awesome-startup" />
+        </label>
+
+        <label className="field">
+          <span>Название</span>
+          <input value={form.name} onChange={e => handleChange('name', e.target.value)} />
+        </label>
+
+        <label className="field">
+          <span>Описание</span>
+          <textarea value={form.description} onChange={e => handleChange('description', e.target.value)} rows={3} />
+        </label>
+
+        <fieldset className="content-block">
+          <legend>Цены по ходам (включая стартовую и финальную)</legend>
+          {form.prices.map((p, i) => (
+            <div key={i} className="editor-array-item">
+              <span style={{ width: '30px', color: 'var(--muted)' }}>T{i}</span>
+              <input type="number" min="0" value={p} onChange={e => {
+                const newPrices = [...form.prices];
+                newPrices[i] = parseInt(e.target.value) || 0;
+                handleChange('prices', newPrices);
+              }} />
+              <button type="button" className="btn danger small" onClick={() => removeArrayItem('prices', i)} disabled={form.prices.length <= 2}>x</button>
+            </div>
+          ))}
+          <button type="button" className="btn secondary small" onClick={() => addArrayItem('prices', 10)}>+ Цена</button>
+          <p className="field-hint" style={{ marginTop: '8px' }}>Максимальный ход для новостей/инсайдов: {maxTurn}</p>
+        </fieldset>
+
+        <fieldset className="content-block">
+          <legend>Новости (доступны ходы 2..{maxTurn})</legend>
+          {form.news.map((n, i) => (
+            <div key={i} className="editor-array-item">
+              <input
+                type="number"
+                min={2}
+                max={maxTurn}
+                value={n.turn}
+                onChange={e => {
+                  let val = parseInt(e.target.value) || 2;
+                  if (val > maxTurn) val = maxTurn;
+                  if (val < 2) val = 2;
+                  updateArrayItem('news', i, 'turn', val);
+                }}
+              />
+              <input value={n.text} placeholder="Текст новости" onChange={e => updateArrayItem('news', i, 'text', e.target.value)} />
+              <button type="button" className="btn danger small" onClick={() => removeArrayItem('news', i)}>x</button>
+            </div>
+          ))}
+          <button type="button" className="btn secondary small" onClick={() => addArrayItem('news', { turn: 2, text: '' })}>+ Новость</button>
+        </fieldset>
+
+        <fieldset className="content-block">
+          <legend>Инсайды (доступны ходы 1..{maxTurn})</legend>
+          {form.insiders.map((ins, i) => (
+            <div key={i} className="editor-array-item">
+              <input
+                type="number"
+                min={1}
+                max={maxTurn}
+                value={ins.turn}
+                onChange={e => {
+                  let val = parseInt(e.target.value) || 1;
+                  if (val > maxTurn) val = maxTurn;
+                  if (val < 1) val = 1;
+                  updateArrayItem('insiders', i, 'turn', val);
+                }}
+              />
+              <input value={ins.text} placeholder="Текст инсайда" onChange={e => updateArrayItem('insiders', i, 'text', e.target.value)} />
+              <button type="button" className="btn danger small" onClick={() => removeArrayItem('insiders', i)}>x</button>
+            </div>
+          ))}
+          <button type="button" className="btn secondary small" onClick={() => addArrayItem('insiders', { turn: 1, text: '' })}>+ Инсайд</button>
+        </fieldset>
+
+        <div style={{ display: 'flex', gap: '10px', marginTop: '10px' }}>
+          <button
+            className="btn primary"
+            onClick={handleSave}
+            disabled={status.type === 'loading' || !form.slug}
+            style={{ flex: 1 }}
+          >
+            {status.type === 'loading' ? 'Сохранение...' : 'Сохранить стартап'}
+          </button>
+
+          {selectedSlug && (
+            <button
+              className="btn danger"
+              onClick={handleDelete}
+              disabled={status.type === 'loading'}
+              style={{ width: 'auto', padding: '0 20px' }}
+            >
+              Удалить
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
