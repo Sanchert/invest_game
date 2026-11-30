@@ -167,20 +167,20 @@ export default function ContentEditor({ onRefresh }) {
           <button className="btn secondary small" onClick={createNew}>+ Новый</button>
         </div>
 
-        <label className="field">
+        <div className="field">
           <span>Slug (уникальный ID)</span>
           <input value={form.slug} onChange={e => handleChange('slug', e.target.value)} disabled={!!selectedSlug} placeholder="my-awesome-startup" />
-        </label>
+        </div>
 
-        <label className="field">
+        <div className="field">
           <span>Название</span>
           <input value={form.name} onChange={e => handleChange('name', e.target.value)} />
-        </label>
+        </div>
 
-        <label className="field">
+        <div className="field">
           <span>Описание</span>
           <textarea value={form.description} onChange={e => handleChange('description', e.target.value)} rows={3} />
-        </label>
+        </div>
 
         <fieldset className="content-block">
           <legend>Цены по ходам (включая стартовую и финальную)</legend>
