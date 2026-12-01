@@ -56,9 +56,9 @@ app = FastAPI(title="Invest Game", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Для демо. Позже можно заменить на URL фронтенда
+    allow_origins=["https://investgamefrontend.onrender.com"],  # точный адрес, без слэша в конце
     allow_credentials=True,
-    allow_methods=["*"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
 
@@ -179,7 +179,8 @@ def auth_me(
             key="host_session", 
             value=HOST_TOKEN, 
             httponly=True, 
-            samesite="lax",
+            samesite="none",
+            secure=True,
             max_age=12 * 3600
         )
         return {"role": "host"}
