@@ -96,32 +96,71 @@ def wait_until_ready(url: str, timeout: float = 15, interval: float = 0.5, out=s
         time.sleep(interval)
     return False
 
-def banner(url: str) -> str:
-    line = "=" * (len(url) + 8)
+def banner(url: str, host_token: str) -> str:
+    host_url = f"{url}/?host_token={host_token}"
+    line = "=" * max(len(host_url) + 8, 60)
     return "\n".join([
-        "", line, "  Игра запущена!", "", f"  Адрес для игроков:   {url}", line,
-        "  На табло (проектор) откройте этот же адрес и создайте игру:",
-        "  на экране появятся QR-код и код комнаты.",
-        "  Остановить игру:  Ctrl+C в этом окне", ""
+        "",
+        line,
+        "  Игра запущена!",
+        "",
+        f"  Адрес для игроков:   {url}",
+        f"  Ссылка ведущего:     {host_url}",
+        f"  Токен ведущего:      {host_token}",
+        "",
+        "  На табло (проектор) откройте ссылку ведущего — она авторизует",
+        "  вас как ведущего и покажет QR-код и код комнаты.",
+        "  Токен сохранён в файле .host_token и переживёт перезапуск.",
+        "  Сбросить токен:  запустите скрипт с флагом --reset-token",
+        "  Остановить игру: Ctrl+C в этом окне",
+        line,
+        "",
     ])
 
+def get_or_create_host_token(regenerate: bool = False) -> str:
+    """Возвращает постоянный HOST_TOKEN, создавая его при первом запуске.
+
+    Токен хранится в файле .host_token рядом с run.py, чтобы ссылка ведущего
+    и cookie не ломались при перезапуске игры.
+    """
+    token_file = ROOT / ".host_token"
+
+    # 1) Явный сброс по флагу
+    if regenerate and token_file.exists():
+        token_file.unlink()
+
+    # 2) Читаем существующий
+    if token_file.exists():
+        token = token_file.read_text(encoding="utf-8").strip()
+        if token:
+            return token
+
+    # 3) Генерируем новый и сохраняем
+    token = secrets.token_urlsafe(16)
+    token_file.write_text(token + "\n", encoding="utf-8")
+    try:
+        token_file.chmod(0o600)
+    except OSError:
+        pass
+    print(f"Создан новый токен ведущего и сохранён в {token_file}")
+    return token
 
 def build_frontend_if_needed():
     """Проверяет наличие папки dist и собирает фронтенд, если её нет."""
     frontend_dir = ROOT / "frontend"
     dist_dir = frontend_dir / "dist"
-    
+
     if dist_dir.exists():
         return True
-        
+
     print("Сборка фронтенда (это займет 1-2 минуты)...")
-    
+
     # Проверяем наличие npm
     npm_cmd = "npm.cmd" if sys.platform.startswith("win") else "npm"
     if not shutil.which(npm_cmd):
         print("Ошибка: не найден Node.js/npm. Установите Node.js для сборки фронтенда.")
         return False
-        
+
     try:
         # Устанавливаем зависимости и собираем
         subprocess.run([npm_cmd, "install"], cwd=frontend_dir, check=True)
@@ -131,39 +170,42 @@ def build_frontend_if_needed():
         print("Ошибка при сборке фронтенда. Проверьте консоль выше.")
         return False
 
-
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Запуск игры")
     parser.add_argument("--ip", help="использовать этот адрес")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="порт (по умолчанию 8080)")
     parser.add_argument("--no-open", action="store_true", help="не открывать браузер")
+    parser.add_argument(
+        "--reset-token", action="store_true",
+        help="сгенерировать новый токен ведущего (старые ссылки перестанут работать)"
+    )
     args = parser.parse_args(argv)
 
-     # 1. Собираем фронтенд, если нужно
+    # 1. Собираем фронтенд, если нужно
     if not build_frontend_if_needed():
         return 1
-    
+
     ip = args.ip
     if not ip:
         addresses = candidate_addresses()
         ip = choose(addresses, interactive=sys.stdin.isatty()) if addresses else "localhost"
-    
+
     url = f"http://{ip}:{args.port}"
     local_url = f"http://127.0.0.1:{args.port}"
-    
-    # Генерируем одноразовый токен ведущего
-    host_token = secrets.token_urlsafe(8)
-    
+
+    # Постоянный токен ведущего (переживает перезапуск)
+    host_token = get_or_create_host_token(regenerate=args.reset_token)
+
     env = os.environ.copy()
     env["PUBLIC_URL"] = url
     env["HOST_TOKEN"] = host_token
 
     print(f"Запускаю игру...")
-    
+
     # Запускаем uvicorn из папки backend
     cmd = [sys.executable, "-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", str(args.port)]
     process = subprocess.Popen(cmd, cwd=BACKEND_DIR, env=env)
-    
+
     try:
         sys.stdout.write("Ожидание сервера")
         if not wait_until_ready(f"{local_url}/api/health"):
@@ -171,12 +213,13 @@ def main(argv: Optional[List[str]] = None) -> int:
             process.terminate()
             return 1
         print()
-        
-        print(banner(url))
+
+        print(banner(url, host_token))
+
         # Открываем браузер с токеном ведущего в URL
         if not args.no_open:
             webbrowser.open(f"{local_url}/?host_token={host_token}")
-            
+
         # Ждем завершения процесса (Ctrl+C)
         process.wait()
     except KeyboardInterrupt:
