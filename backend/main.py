@@ -10,6 +10,7 @@ from typing import Optional
 from fastapi import Body, Depends, FastAPI, Header, Request, Cookie, Response
 from fastapi.responses import JSONResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from sqlalchemy import select, func
 
@@ -53,6 +54,13 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Invest Game", lifespan=lifespan)
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # Для демо. Позже можно заменить на URL фронтенда
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 @app.exception_handler(GameError)
 async def game_error_handler(_request: Request, exc: GameError):
