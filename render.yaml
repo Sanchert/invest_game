@@ -19,7 +19,6 @@ services:
   - type: web
     name: investgamefrontend
     runtime: static
-    plan: free
     branch: dev
     rootDir: frontend
     buildCommand: npm install && npm run build
