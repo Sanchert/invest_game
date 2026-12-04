@@ -259,6 +259,7 @@ function TurnView({ code, token, board, me, setMe, run, refreshMe, trader }) {
     return saved ? parseInt(saved, 10) : 0;
   });
   const pager = useRef(null);
+  const isAutoScrolling = useRef(false);
   const confirmTimer = useRef();
   const locked = me.ready;
   const colorOf = (startupId) => startupColor(board.startups.findIndex((s) => s.id === startupId));
@@ -274,10 +275,14 @@ function TurnView({ code, token, board, me, setMe, run, refreshMe, trader }) {
     const el = pager.current;
     if (!el) return;
     setTab(index);
+    isAutoScrolling.current = true;
     el.scrollTo({ left: index * el.clientWidth, behavior: 'smooth' });
   };
-  // Swiping scrolls the pager; keep the tab bar in step with where it came to rest.
+
   const onScroll = () => {
+    if (isAutoScrolling.current) {
+      return;
+    }
     const el = pager.current;
     const index = Math.round(el.scrollLeft / el.clientWidth);
     if (index !== tab) setTab(index);
@@ -316,7 +321,7 @@ function TurnView({ code, token, board, me, setMe, run, refreshMe, trader }) {
           className="tab" onClick={() => goTo(1)}>{t('tabTrade')}</button>
       </div>
 
-      <div className="pager" ref={pager} onScroll={onScroll}>
+      <div className="pager" ref={pager} onScroll={onScroll} onScrollEnd={() => { isAutoScrolling.current = false; }}>
         <section className="page" id="page-news" role="tabpanel" aria-labelledby="tab-news">
           {board.turn_no === 1 && <p className="notice">{t('introTurn')}</p>}
 
