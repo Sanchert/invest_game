@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useT } from './strings.js';
 import { Field } from './Field.jsx';
+import { request } from './connection/http.js';
 
 export default function HostForm() {
   const t = useT();
@@ -20,7 +21,7 @@ export default function HostForm() {
 
   // 1. Загружаем список стартапов при открытии
   useEffect(() => {
-    fetch('/api/startups', { credentials: 'include' })
+    fetch('/startups')
       .then(res => res.json())
       .then(data => {
         setStartups(data);
@@ -61,15 +62,13 @@ export default function HostForm() {
     
     try {
       const totalSeconds = (parseInt(values.minutes) || 0) * 60 + (parseInt(values.seconds) || 0);
-      const res = await fetch('/api/games', {
+      const res = await request('/games', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({
+        body: {
           turns: parseInt(values.turns),
           turn_seconds: totalSeconds,
           startup_slugs: selectedSlugs
-        })
+        }
       });
       
       const data = await res.json();

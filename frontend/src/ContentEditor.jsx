@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import ActiveGames from './ActiveGames.jsx';
-
+import { request } from './connection/http.js'
 export default function ContentEditor({ onRefresh }) {
   const [startups, setStartups] = useState([]);
   const [selectedSlug, setSelectedSlug] = useState('');
@@ -10,12 +10,11 @@ export default function ContentEditor({ onRefresh }) {
   // Теперь возвращает данные, чтобы вызывающий код мог сразу ими воспользоваться
   const fetchStartups = async () => {
     try {
-      const res = await fetch('/api/startups', { credentials: 'include' });
-      const data = await res.json();
+      const data = await request('/startups');
       setStartups(data);
       return data;
-    } catch {
-      setStatus({ type: 'error', msg: 'Не удалось загрузить список' });
+    } catch (err) {
+      setStatus({ type: 'error', msg: err.message || 'Не удалось загрузить список' });
       return [];
     }
   };
@@ -74,17 +73,7 @@ export default function ContentEditor({ onRefresh }) {
   const handleSave = async () => {
     setStatus({ type: 'loading', msg: 'Сохранение...' });
     try {
-      const res = await fetch('/api/startups', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify(form)
-      });
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.message || 'Ошибка сохранения');
-      }
-
+      await request('/startups', { method: 'POST', body: form });
       const data = await fetchStartups();
       const savedSlug = form.slug;
       // Перевыбираем сохранённый стартап (важно для нового) или первый из списка
@@ -93,7 +82,9 @@ export default function ContentEditor({ onRefresh }) {
         selectStartup(target.slug, data);
       }
       setStatus({ type: 'success', msg: 'Сохранено успешно!' });
-      if (onRefresh) onRefresh();
+      if (onRefresh) {
+        onRefresh();
+      }
     } catch (err) {
       setStatus({ type: 'error', msg: err.message });
     }
@@ -105,14 +96,9 @@ export default function ContentEditor({ onRefresh }) {
 
     setStatus({ type: 'loading', msg: 'Удаление...' });
     try {
-      const res = await fetch(`/api/startups/${selectedSlug}`, {
+      await request(`startups/${selectedSlug}`, {
         method: 'DELETE',
-        credentials: 'include'
       });
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.message || 'Ошибка удаления');
-      }
 
       // Сначала обновляем список, потом решаем, что показать в форме
       const data = await fetchStartups();
@@ -126,9 +112,12 @@ export default function ContentEditor({ onRefresh }) {
 
       // Статус ставим после selectStartup/createNew, т.к. они сбрасывают его в пустой
       setStatus({ type: 'success', msg: 'Стартап удалён' });
-      if (onRefresh) onRefresh();
+      if (onRefresh) {
+        onRefresh();
+      }
     } catch (err) {
       setStatus({ type: 'error', msg: err.message });
+      throw new Error(err.message || 'Ошибка удаления');
     }
   };
 
@@ -204,18 +193,24 @@ export default function ContentEditor({ onRefresh }) {
           {form.news.map((n, i) => (
             <div key={i} className="editor-array-item">
               <input
-                type="number"
-                min={2}
-                max={maxTurn}
-                value={n.turn}
-                onChange={e => {
-                  let val = parseInt(e.target.value) || 2;
-                  if (val > maxTurn) val = maxTurn;
-                  if (val < 2) val = 2;
-                  updateArrayItem('news', i, 'turn', val);
-                }}
+                    type="number"
+                    min={2}
+                    max={maxTurn}
+                    value={n.turn}
+                    onChange={e => {
+                        let val = parseInt(e.target.value) || 2;
+                        if (val > maxTurn) val = maxTurn;
+                        if (val < 2) val = 2;
+                        updateArrayItem('news', i, 'turn', val);
+                    }}
               />
-              <input value={n.text} placeholder="Текст новости" onChange={e => updateArrayItem('news', i, 'text', e.target.value)} />
+              <textarea 
+                    value={n.text} 
+                    placeholder="Текст новости" 
+                    onChange={e => updateArrayItem('news', i, 'text', e.target.value)} 
+                    rows={3}
+                    style={{ flex: 1, resize: 'vertical', minHeight: '80px', maxHeight: '250px' }}
+                />
               <button type="button" className="btn danger small" onClick={() => removeArrayItem('news', i)}>x</button>
             </div>
           ))}
@@ -232,13 +227,19 @@ export default function ContentEditor({ onRefresh }) {
                 max={maxTurn}
                 value={ins.turn}
                 onChange={e => {
-                  let val = parseInt(e.target.value) || 1;
-                  if (val > maxTurn) val = maxTurn;
-                  if (val < 1) val = 1;
-                  updateArrayItem('insiders', i, 'turn', val);
+                    let val = parseInt(e.target.value) || 1;
+                    if (val > maxTurn) val = maxTurn;
+                    if (val < 1) val = 1;
+                    updateArrayItem('insiders', i, 'turn', val);
                 }}
               />
-              <input value={ins.text} placeholder="Текст инсайда" onChange={e => updateArrayItem('insiders', i, 'text', e.target.value)} />
+              <textarea 
+                value={ins.text} 
+                placeholder="Текст инсайда" 
+                onChange={e => updateArrayItem('insiders', i, 'text', e.target.value)} 
+                rows={3}
+                style={{ flex: 1, resize: 'vertical', minHeight: '80px', maxHeight: '250px' }}
+              />
               <button type="button" className="btn danger small" onClick={() => removeArrayItem('insiders', i)}>x</button>
             </div>
           ))}

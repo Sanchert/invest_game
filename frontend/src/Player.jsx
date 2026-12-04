@@ -461,10 +461,10 @@ function FinalView({ board, me, code }) {
           ))}
         </ol>
       </div>
-      <div className="panel">
+      {/* <div className="panel">
         <h2>{t('finalPrices')}</h2>
         <PriceList startups={board.startups} />
-      </div>
+      </div> */}
       {board.chart && (
         <div className="panel">
           <h2>{t('chartTitle')}</h2>

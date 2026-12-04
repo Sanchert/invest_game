@@ -1,11 +1,11 @@
 import { useState, useEffect } from 'react';
+import { request } from './connection/http.js';
 
 export default function ActiveGames({ onRefresh }) {
   const [games, setGames] = useState([]);
 
   const fetchGames = () => {
-    fetch('/api/games/active', { credentials: 'include' })
-      .then(res => res.json())
+    request('/games/active')
       .then(data => setGames(data))
       .catch(() => {});
   };
@@ -16,7 +16,7 @@ export default function ActiveGames({ onRefresh }) {
 
   const finishGame = async (code) => {
     if (!window.confirm(`Принудительно завершить игру ${code}?`)) return;
-    await fetch(`/api/games/${code}/finish`, { method: 'POST', credentials: 'include' });
+    await request(`/games/${code}/finish`, { method: 'POST' });
     fetchGames();
     if (onRefresh) onRefresh(); // Обновляем библиотеку стартапов
   };

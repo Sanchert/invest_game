@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional
 
-from fastapi import Body, Depends, FastAPI, Header, Request, Cookie, Response
+from fastapi import Body, Depends, FastAPI, Header, Request, Response
 from fastapi.responses import JSONResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
@@ -23,6 +23,9 @@ from game import GameError
 from config import public_url
 from schemas import (BoardOut, ConfigOut, CreateGameIn, CreateGameOut, InsiderBought, JoinIn,
                      JoinOut, MeOut, TradeIn)
+
+# Импортируем наши новые функции безопасности
+from security import get_current_user, require_host
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("invest")
@@ -53,14 +56,37 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Invest Game", lifespan=lifespan)
-
+FRONTEND_ORIGINS = os.environ.get(
+    "FRONTEND_ORIGINS",
+    "https://investgamefrontend.onrender.com,http://localhost:5173,http://127.0.0.1:5173"
+).split(",")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["https://investgamefrontend.onrender.com"],  # точный адрес, без слэша в конце
-    allow_credentials=True,
+    allow_origins=[o.strip() for o in FRONTEND_ORIGINS if o.strip()],
+    # allow_credentials больше не нужен, так как мы не используем Cookie для авторизации
+    allow_credentials=False, 
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+    # CSP — аккуратно, чтобы не сломать React
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; "
+        "script-src 'self' 'unsafe-inline'; "
+        "style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data:; "
+        "connect-src 'self' https://investgamebackend.onrender.com; "
+        "frame-ancestors 'none'"
+    )
+    return response
+
 
 @app.exception_handler(GameError)
 async def game_error_handler(_request: Request, exc: GameError):
@@ -81,19 +107,38 @@ def _rate_limit_create(ip: str, limit: int = 10, window: int = 60) -> None:
     _create_hits[ip] = hits
 
 
-TeamToken = Header(default=None, alias="X-Team-Token")
+_auth_hits: dict = {}
+
+def _rate_limit_auth(ip: str, limit: int = 30, window: int = 60) -> None:
+    now = time.monotonic()
+    hits = [h for h in _auth_hits.get(ip, []) if now - h < window]
+    if len(hits) >= limit:
+        raise GameError(ErrorCode.RATE_LIMITED, "Too many auth attempts.", 429)
+    hits.append(now)
+    _auth_hits[ip] = hits
 
 
 @app.get("/api/health")
 def health():
     return {"status": "ok"}
 
+
+@app.get("/api/auth/me")
+def auth_me(
+    request: Request,
+    user: dict = Depends(get_current_user),
+    x_team_token: Optional[str] = Header(None, alias="X-Team-Token")
+):
+    _rate_limit_auth(request.client.host if request.client else "unknown")
+    role = user.get("role", "guest")
+    if role == "guest" and x_team_token:
+        return {"role": "player"}
+    return {"role": role}
+
+
 @app.get("/api/startups")
-def list_startups(db: Session = Depends(get_db), host_session: Optional[str] = Cookie(None)):
-    # Проверка, что это ведущий
-    if not HOST_TOKEN or not host_session or not secrets.compare_digest(host_session, HOST_TOKEN):
-        raise GameError(ErrorCode.FORBIDDEN, "Only the host can view the library.", 403)
-    
+def list_startups(db: Session = Depends(get_db), host: dict = Depends(require_host)):
+    # Проверка хоста автоматически происходит в Depends(require_host)
     startups = db.query(models.Startup).all()
     result = []
     for s in startups:
@@ -115,12 +160,8 @@ def list_startups(db: Session = Depends(get_db), host_session: Optional[str] = C
 def save_startup(
     body: dict = Body(...), 
     db: Session = Depends(get_db), 
-    host_session: Optional[str] = Cookie(None)
+    host: dict = Depends(require_host)
 ):
-    # Проверка, что это ведущий
-    if not HOST_TOKEN or not host_session or not secrets.compare_digest(host_session, HOST_TOKEN):
-        raise GameError(ErrorCode.FORBIDDEN, "Only the host can edit the library.", 403)
-        
     try:
         pack = rules.validate_pack({"startups": [body]})
         game_engine.import_pack(db, pack)
@@ -129,7 +170,7 @@ def save_startup(
         raise GameError(ErrorCode.INVALID_PACK, str(exc), 422)
     except GameError:
         db.rollback()
-        raise # Пробрасываем ошибку дальше, чтобы FastAPI отдал правильный статус и текст (например, 409 Conflict)
+        raise
     except Exception as e:
         db.rollback()
         raise GameError(ErrorCode.INVALID_PACK, str(e), 500)
@@ -138,17 +179,12 @@ def save_startup(
 def delete_startup(
     slug: str, 
     db: Session = Depends(get_db), 
-    host_session: Optional[str] = Cookie(None)
+    host: dict = Depends(require_host)
 ):
-    # Проверка прав
-    if not HOST_TOKEN or not host_session or not secrets.compare_digest(host_session, HOST_TOKEN):
-        raise GameError(ErrorCode.FORBIDDEN, "Only the host can delete startups.", 403)
-
     startup = db.query(models.Startup).filter_by(slug=slug).first()
     if not startup:
         raise GameError(ErrorCode.NOT_FOUND, "Startup not found.", 404)
 
-    # Проверка, не используется ли стартап в незавершенной игре
     running = db.scalar(
         select(func.count()).select_from(models.GameStartup)
         .join(models.Game, models.Game.id == models.GameStartup.game_id)
@@ -165,52 +201,14 @@ def delete_startup(
     db.commit()
     return {"status": "ok"}
 
-@app.get("/api/auth/me")
-def auth_me(
-    response: Response,
-    host_token: Optional[str] = None,  # Из URL: ?host_token=...
-    host_session: Optional[str] = Cookie(None),  # Из Cookie
-    x_team_token: Optional[str] = Header(None, alias="X-Team-Token")  # Из заголовка игрока
-):
-    # 1. Проверка ведущего по URL-токену (магическая ссылка)
-    if HOST_TOKEN and host_token and secrets.compare_digest(host_token, HOST_TOKEN):
-        # Ставим HttpOnly куку на 12 часов
-        response.set_cookie(
-            key="host_session", 
-            value=HOST_TOKEN, 
-            httponly=True, 
-            samesite="none",
-            secure=True,
-            max_age=12 * 3600
-        )
-        return {"role": "host"}
-    
-    # 2. Проверка ведущего по куке (при перезагрузке страницы)
-    if HOST_TOKEN and host_session and secrets.compare_digest(host_session, HOST_TOKEN):
-        return {"role": "host"}
-    
-    # 3. Проверка игрока
-    if x_team_token:
-        return {"role": "player"}
-        
-    # 4. Гость (обычный игрок, который еще не ввел код)
-    return {"role": "guest"}
-
 
 @app.get("/api/games/active")
-def list_active_games(db: Session = Depends(get_db), host_session: Optional[str] = Cookie(None)):
-    if not HOST_TOKEN or not host_session or not secrets.compare_digest(host_session, HOST_TOKEN):
-        raise GameError(ErrorCode.FORBIDDEN, "Only the host can view active games.", 403)
-    
-    # Ищем игры, которые еще не завершены
+def list_active_games(db: Session = Depends(get_db), host: dict = Depends(require_host)):
     games = db.query(models.Game).filter(models.Game.phase != "FINISHED").all()
     return [{"room_code": g.room_code, "phase": g.phase} for g in games]
 
 @app.post("/api/games/{code}/finish")
-def force_finish_game(code: str, db: Session = Depends(get_db), host_session: Optional[str] = Cookie(None)):
-    if not HOST_TOKEN or not host_session or not secrets.compare_digest(host_session, HOST_TOKEN):
-        raise GameError(ErrorCode.FORBIDDEN, "Only the host can finish games.", 403)
-    
+def force_finish_game(code: str, db: Session = Depends(get_db), host: dict = Depends(require_host)):
     game = db.query(models.Game).filter(models.Game.room_code == code).first()
     if game:
         game.phase = "FINISHED"
@@ -223,18 +221,21 @@ def client_config(db: Session = Depends(get_db)):
 
 
 @app.post("/api/games", response_model=CreateGameOut)
-def create_game(body: CreateGameIn, request: Request, db: Session = Depends(get_db), host_session: Optional[str] = Cookie(None)):
-    if not HOST_TOKEN or not host_session or not secrets.compare_digest(host_session, HOST_TOKEN):
-        raise GameError(ErrorCode.FORBIDDEN, "Only the host can create a game.", 403)
+def create_game(
+    body: CreateGameIn, 
+    request: Request, 
+    db: Session = Depends(get_db), 
+    host: dict = Depends(require_host)
+):
     _rate_limit_create(request.client.host if request.client else "unknown")
-    # Передаем список слагов вместо числа
     game = game_engine.create_game(db, body.turns, body.turn_seconds, body.startup_slugs)
     return CreateGameOut(room_code=game.room_code, turns_total=game.turns_total,
                          turn_seconds=game.turn_seconds, startups_count=len(body.startup_slugs))
 
 
 @app.get("/api/games/{code}/board", response_model=BoardOut)
-def board(code: str, db: Session = Depends(get_db), host_session: Optional[str] = Cookie(None)):
+def board(code: str, db: Session = Depends(get_db)):
+    # Доска доступна всем (в том числе игрокам и зрителям)
     game = game_engine.get_game_by_code(db, code)
     return game_engine.build_board(db, game)
 
@@ -244,6 +245,8 @@ def join(code: str, body: JoinIn, db: Session = Depends(get_db)):
     team, token = game_engine.join_game(db, code, body.name)
     return JoinOut(team_id=team.id, name=team.name, token=token)
 
+
+TeamToken = Header(default=None, alias="X-Team-Token")
 
 @app.get("/api/games/{code}/me", response_model=MeOut)
 def me(code: str, token: Optional[str] = TeamToken, db: Session = Depends(get_db)):
@@ -279,14 +282,19 @@ def insider(code: str, token: Optional[str] = TeamToken, db: Session = Depends(g
 
 
 @app.post("/api/admin/content")
-def import_content(payload: dict = Body(...),
-                   x_admin_key: str = Header(default="", alias="X-Admin-Key"),
-                   host_session: Optional[str] = Cookie(None), db: Session = Depends(get_db)):
-    # Проверка: либо это ведущий (по куке), либо админ (по ключу)
-    is_host = HOST_TOKEN and host_session and secrets.compare_digest(host_session, HOST_TOKEN)
+def import_content(
+    payload: dict = Body(...),
+    x_admin_key: str = Header(default="", alias="X-Admin-Key"),
+    user: dict = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    # Проверка: либо это ведущий (по JWT), либо админ (по ключу)
+    is_host = user.get("role") == "host"
     is_admin = ADMIN_KEY and secrets.compare_digest(x_admin_key.encode(), ADMIN_KEY.encode())
+    
     if not is_host and not is_admin:
         raise GameError(ErrorCode.FORBIDDEN, "Only the host can import content.", 403)
+        
     try:
         startups = rules.validate_pack(payload)
     except ValueError as exc:
@@ -298,22 +306,16 @@ def import_content(payload: dict = Body(...),
 # Путь к папке dist (на два уровня выше backend)
 FRONTEND_DIR = Path(__file__).parent.parent / "frontend" / "dist"
 
-# Если папка существует, подключаем её
 if FRONTEND_DIR.exists():
-    # Отдаем статику (js, css, картинки)
     app.mount("/assets", StaticFiles(directory=FRONTEND_DIR / "assets"), name="assets")
 
-    # Отдаем index.html для любых других путей (SPA-роутинг)
     @app.get("/{full_path:path}")
     async def serve_spa(full_path: str):
-        # Если путь начинается с api, но не совпал с эндпоинтами выше — возвращаем 404
         if full_path.startswith("api/"):
             return JSONResponse(status_code=404, content={"detail": "API route not found"})
             
         file_path = FRONTEND_DIR / full_path
-        # Если запрашивают конкретный файл (например, favicon.ico) и он есть — отдаем его
         if file_path.is_file():
             return FileResponse(file_path)
             
-        # Иначе отдаем index.html (React сам разберется с роутингом)
         return FileResponse(FRONTEND_DIR / "index.html")

@@ -8,6 +8,7 @@ import LanguageSwitcher from './LanguageSwitcher.jsx';
 import { useT } from './strings.js';
 import { validateGameForm } from './validation.js';
 import { useAuth } from './hooks/useAuth.js';
+import { request } from './connection/http.js';
 
 const STORAGE_KEY = 'host_form_values';
 
@@ -37,14 +38,15 @@ function HostForm() {
   
   // Загружаем список всех стартапов при старте
   useEffect(() => {
-    fetch('/api/startups', { credentials: 'include' })
-      .then(res => res.json())
+    request('/startups') // Обратите внимание: без '/api', так как он уже есть в API_BASE
       .then(data => {
         setAvailableStartups(data);
-        // По умолчанию выбираем все стартапы
         setSelectedSlugs(data.map(s => s.slug));
       })
-      .catch(() => setError('Не удалось загрузить список стартапов'));
+      .catch((err) => {
+        setError('Не удалось загрузить список стартапов');
+        console.error(err);
+      });
   }, []);
 
   // Считаем максимальный ход среди ВЫБРАННЫХ стартапов

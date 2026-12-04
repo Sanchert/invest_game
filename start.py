@@ -97,7 +97,7 @@ def wait_until_ready(url: str, timeout: float = 15, interval: float = 0.5, out=s
     return False
 
 def banner(url: str, host_token: str) -> str:
-    host_url = f"{url}/?host_token={host_token}"
+    host_url = f"{url}/#host_token={host_token}"
     line = "=" * max(len(host_url) + 8, 60)
     return "\n".join([
         "",
@@ -146,23 +146,50 @@ def get_or_create_host_token(regenerate: bool = False) -> str:
     return token
 
 def build_frontend_if_needed():
-    """Проверяет наличие папки dist и собирает фронтенд, если её нет."""
+    """Проверяет, нужно ли собирать фронтенд (если исходники новее сборки)."""
     frontend_dir = ROOT / "frontend"
     dist_dir = frontend_dir / "dist"
+    src_dir = frontend_dir / "src"
 
-    if dist_dir.exists():
+    needs_build = False
+
+    # Если папки dist вообще нет — точно собираем
+    if not dist_dir.exists():
+        needs_build = True
+    else:
+        # Берем время модификации index.html в dist
+        dist_index = dist_dir / "index.html"
+        dist_time = dist_index.stat().st_mtime if dist_index.exists() else 0
+
+        # Проверяем, есть ли в src файлы новее, чем сборка
+        if src_dir.exists():
+            for root, _, files in os.walk(src_dir):
+                for file in files:
+                    if os.path.getmtime(os.path.join(root, file)) > dist_time:
+                        needs_build = True
+                        break
+                if needs_build:
+                    break
+        
+        # Также проверяем package.json и vite.config.js
+        if not needs_build:
+            for f in ["package.json", "vite.config.js", "index.html"]:
+                f_path = frontend_dir / f
+                if f_path.exists() and f_path.stat().st_mtime > dist_time:
+                    needs_build = True
+                    break
+
+    if not needs_build:
         return True
 
     print("Сборка фронтенда (это займет 1-2 минуты)...")
 
-    # Проверяем наличие npm
     npm_cmd = "npm.cmd" if sys.platform.startswith("win") else "npm"
     if not shutil.which(npm_cmd):
         print("Ошибка: не найден Node.js/npm. Установите Node.js для сборки фронтенда.")
         return False
 
     try:
-        # Устанавливаем зависимости и собираем
         subprocess.run([npm_cmd, "install"], cwd=frontend_dir, check=True)
         subprocess.run([npm_cmd, "run", "build"], cwd=frontend_dir, check=True)
         return True
@@ -218,7 +245,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
         # Открываем браузер с токеном ведущего в URL
         if not args.no_open:
-            webbrowser.open(f"{local_url}/?host_token={host_token}")
+            webbrowser.open(f"{local_url}/#host_token={host_token}")
 
         # Ждем завершения процесса (Ctrl+C)
         process.wait()
