@@ -2,7 +2,7 @@ const key = (code) => `invest:${code.toUpperCase()}`;
 
 export function saveSession(code, session) {
   try {
-    localStorage.setItem(key(code), JSON.stringify(session));
+    sessionStorage.setItem(key(code), JSON.stringify(session));
   } catch {
     /* storage can be blocked; the player just has to rejoin after a refresh */
   }
@@ -10,7 +10,7 @@ export function saveSession(code, session) {
 
 export function loadSession(code) {
   try {
-    return JSON.parse(localStorage.getItem(key(code)) || 'null');
+    return JSON.parse(sessionStorage.getItem(key(code)) || 'null');
   } catch {
     return null;
   }
@@ -18,7 +18,7 @@ export function loadSession(code) {
 
 export function clearSession(code) {
   try {
-    localStorage.removeItem(key(code));
+    sessionStorage.removeItem(key(code));
   } catch {
     /* ignore */
   }
