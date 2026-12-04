@@ -230,7 +230,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     print(f"Запускаю игру...")
 
     # Запускаем uvicorn из папки backend
-    cmd = [sys.executable, "-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", str(args.port)]
+    cmd = [
+        sys.executable, "-m", "uvicorn", "main:app",
+        "--host", "0.0.0.0", "--port", str(args.port),
+        "--timeout-graceful-shutdown", "5",   # не ждать дольше 5 секунд
+        "--timeout-keep-alive", "5",          # закрывать keep-alive соединения через 5 секунд
+    ]
     process = subprocess.Popen(cmd, cwd=BACKEND_DIR, env=env)
 
     try:
@@ -252,7 +257,13 @@ def main(argv: Optional[List[str]] = None) -> int:
     except KeyboardInterrupt:
         print("\nОстановка игры...")
         process.terminate()
-        process.wait()
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            print("Процесс не завершился за 5 секунд, убиваю принудительно...")
+            process.kill()
+            process.wait()
+        print("Игра остановлена.")
     return 0
 
 

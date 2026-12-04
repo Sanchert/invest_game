@@ -3,7 +3,7 @@ import logging
 import os
 import secrets
 import time
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from typing import Optional
 
@@ -53,6 +53,9 @@ async def lifespan(app: FastAPI):
         yield
     finally:
         task.cancel()
+        with suppress(asyncio.CancelledError):
+            await asyncio.wait_for(task, timeout=3.0)  # не ждём вечно
+        log.info("timer_loop stopped")
 
 
 app = FastAPI(title="Invest Game", lifespan=lifespan)
