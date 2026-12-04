@@ -56,15 +56,19 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Invest Game", lifespan=lifespan)
-FRONTEND_ORIGINS = os.environ.get(
-    "FRONTEND_ORIGINS",
-    "https://investgamefrontend.onrender.com,http://localhost:5173,http://127.0.0.1:5173"
-).split(",")
+FRONTEND_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get(
+        "FRONTEND_ORIGINS",
+        "http://localhost:5173,http://127.0.0.1:5173"
+    ).split(",")
+    if origin.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[o.strip() for o in FRONTEND_ORIGINS if o.strip()],
-    # allow_credentials больше не нужен, так как мы не используем Cookie для авторизации
-    allow_credentials=False, 
+    allow_origins=FRONTEND_ORIGINS,
+    allow_credentials=False,  # Bearer-токен, cookie больше не нужны
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
