@@ -214,6 +214,17 @@ function FinalView({ board }) {
         <h2>{t('finalPrices')}</h2>
         <PriceList startups={board.startups} variant="strip" />
       </section>
+      <section className="final-insiders">
+        <h2>{t('insidersBought')}</h2>
+        <div className="insiders-grid">
+          {sortedByRank(board.teams).map((team) => (
+            <div key={team.id} className="insider-row">
+              <span className="insider-name">{team.name}</span>
+              <span className="insider-count tnum">{team.insiders_count}</span>
+            </div>
+          ))}
+        </div>
+      </section>
     </>
   );
 }

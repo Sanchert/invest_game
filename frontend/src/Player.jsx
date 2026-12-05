@@ -324,7 +324,7 @@ function TurnView({ code, token, board, me, setMe, run, refreshMe, trader }) {
           className="tab" onClick={() => goTo(1)}>{t('tabTrade')}</button>
       </div>
 
-      <div className="pager" {...swipeHandlers}>
+       <div className="pager" {...swipeHandlers}>
         <div 
           className="pager-inner" 
           style={{ 
@@ -478,6 +478,17 @@ function FinalView({ board, me, code }) {
             </li>
           ))}
         </ol>
+      </div>
+      <div className="panel">
+        <h2>{t('insidersBought')}</h2>
+        <div className="insiders-grid">
+          {[...board.teams].sort(byRank).map((team) => (
+            <div key={team.id} className={`insider-row ${team.name === me.name ? 'is-me' : ''}`}>
+              <span className="insider-name">{team.name}</span>
+              <span className="insider-count tnum">{team.insiders_count}</span>
+            </div>
+          ))}
+        </div>
       </div>
       {/* <div className="panel">
         <h2>{t('finalPrices')}</h2>

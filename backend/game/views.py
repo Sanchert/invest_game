@@ -1,5 +1,5 @@
 """What the screens are shown: the public board and a team's private view."""
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 import rules
@@ -74,6 +74,15 @@ def build_board(db: Session, game: Game) -> BoardOut:
                 Snapshot.turn_no == game.turn_no)).scalars():
             snaps[s.team_id] = s
 
+    # Count insider tips per team
+    insider_rows = db.execute(select(
+            TeamInsider.team_id, func.count(TeamInsider.insider_id)
+        )
+        .where(TeamInsider.team_id.in_([x.id for x in teams]))
+        .group_by(TeamInsider.team_id)
+    ).all()
+    insiders_by_team = {row[0]: row[1] for row in insider_rows}
+
     news_by_startup: dict = {}
     if phase == Phase.TURN and game.turn_no >= 2 and info:
         for n in db.execute(select(News).where(
@@ -136,6 +145,7 @@ def build_board(db: Session, game: Game) -> BoardOut:
             id=x.id, name=x.name, ready=x.ready,
             rank=snaps[x.id].rank if x.id in snaps else None,
             score=snaps[x.id].score if (phase == Phase.FINISHED and x.id in snaps) else None,
+            insiders_count=insiders_by_team.get(x.id, 0),
         ) for x in teams],
         startups=startups, chart=chart,
     )
