@@ -6,7 +6,6 @@ import {
 import { PHASE } from './constants.js';
 import JoinForm from './JoinForm.jsx';
 import PriceList from './PriceList.jsx';
-import { useSwipeable } from 'react-swipeable';
 import PriceChart from './PriceChart.jsx';
 import { t, useT } from './strings.js';
 import { formatClock, signed, startupColor } from './ui.js';
@@ -273,14 +272,6 @@ function TurnView({ code, token, board, me, setMe, run, refreshMe, trader }) {
 
   const goTo = (index) => setTab(index);
 
-  // МАГИЯ ЗДЕСЬ: библиотека сама отсекает вертикальные скроллы
-  const swipeHandlers = useSwipeable({
-    onSwipedLeft: () => { if (tab === 0) setTab(1); },
-    onSwipedRight: () => { if (tab === 1) setTab(0); },
-    preventScrollOnSwipe: false, // Не дает странице скроллиться во время свайпа вкладки
-    trackMouse: false, // Игнорируем мышь, только тач
-  });
-
   const buyTip = async () => {
     setBusy(true);
     await trader.flushAll();
@@ -314,7 +305,7 @@ function TurnView({ code, token, board, me, setMe, run, refreshMe, trader }) {
           className="tab" onClick={() => goTo(1)}>{t('tabTrade')}</button>
       </div>
 
-      <div className="pager" {...swipeHandlers}>
+      <div className="pager">
         <div 
           className="pager-inner" 
           style={{ 
@@ -466,6 +457,17 @@ function FinalView({ board, me, code }) {
             </li>
           ))}
         </ol>
+      </div>
+      <div className="panel">
+        <h2>{t('insidersBought')}</h2>
+        <div className="insiders-grid">
+          {[...board.teams].sort(byRank).map((team) => (
+            <div key={team.id} className={`insider-row ${team.name === me.name ? 'is-me' : ''}`}>
+              <span className="insider-name">{team.name}</span>
+              <span className="insider-count tnum">{team.insiders_count}</span>
+            </div>
+          ))}
+        </div>
       </div>
       {/* <div className="panel">
         <h2>{t('finalPrices')}</h2>

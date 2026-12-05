@@ -55,6 +55,7 @@ class BoardTeam(BaseModel):
     ready: bool
     rank: Optional[int] = None    # only in RESULTS / FINISHED
     score: Optional[int] = None   # only in FINISHED
+    insiders_count: int = 0       # number of insider tips bought
 
 
 class BoardStartup(BaseModel):

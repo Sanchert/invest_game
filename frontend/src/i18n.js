@@ -74,6 +74,7 @@ const en = {
   chartTitle: 'Profit by turn',
   priceChartTitle: 'Price history',
   turnAxis: 'Turn',
+  insidersBought: 'Insider tips bought',
   // errors
   gameNotFound: 'Game not found. Check the room code.',
   connectionLost: 'Connection lost. Retrying…',
@@ -178,6 +179,7 @@ const ru = {
   chartTitle: 'Прибыль по ходам',
   priceChartTitle: 'История цен',
   turnAxis: 'Ход',
+  insidersBought: 'Куплено инсайдов',
   gameNotFound: 'Игра не найдена. Проверьте код комнаты.',
   connectionLost: 'Связь потеряна. Пробуем снова…',
   sessionLost: 'Этой команды больше нет в игре.',
