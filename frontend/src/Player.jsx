@@ -358,14 +358,21 @@ function TurnView({ code, token, board, me, setMe, run, refreshMe, trader }) {
 
   const buyTip = async () => {
     setBusy(true);
-    const tradeSuccess = await trader.flushAll();
-    
-    if (tradeSuccess) {
-      const result = await run(() => api.insider(code, token));
-      if (result) setMe(result.me);
-      else await refreshMe();
+    try {
+      const tradeSuccess = await trader.flushAll();
+      
+      if (tradeSuccess) {
+        const result = await run(() => api.insider(code, token));
+        if (result) setMe(result.me);
+      }
+    } catch (err) {
+      console.error("Ошибка покупки инсайда", err);
+    } finally {
+      // Если была ошибка, refreshMe() сбросит некорректный локальный баланс 
+      // и вернет реальные данные с сервера.
+      await refreshMe(); 
+      setBusy(false);
     }
-    setBusy(false);
   };
 
   const confirm = async () => {
@@ -377,16 +384,19 @@ function TurnView({ code, token, board, me, setMe, run, refreshMe, trader }) {
     }
     
     setBusy(true);
-    const tradeSuccess = await trader.flushAll();
-    
-    if (tradeSuccess) {
-      // Только если все трейды прошли успешно, говорим серверу "готов"
-      await run(() => api.ready(code, token));
+    try {
+      const tradeSuccess = await trader.flushAll();
+      
+      if (tradeSuccess) {
+        await run(() => api.ready(code, token));
+      }
+    } catch (err) {
+      console.error("Ошибка при завершении хода", err);
+    } finally {
       await refreshMe();
+      setBusy(false);
       setConfirming(false);
     }
-    
-    setBusy(false);
   };
 
   return (
