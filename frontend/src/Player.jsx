@@ -6,6 +6,7 @@ import {
 import { PHASE } from './constants.js';
 import JoinForm from './JoinForm.jsx';
 import PriceList from './PriceList.jsx';
+import { useSwipeable } from 'react-swipeable';
 import PriceChart from './PriceChart.jsx';
 import { t, useT } from './strings.js';
 import { formatClock, signed, startupColor } from './ui.js';
@@ -258,8 +259,7 @@ function TurnView({ code, token, board, me, setMe, run, refreshMe, trader }) {
     const saved = sessionStorage.getItem(`turn_tab_${code}`);
     return saved ? parseInt(saved, 10) : 0;
   });
-  const pager = useRef(null);
-  const isAutoScrolling = useRef(false);
+  
   const confirmTimer = useRef();
   const locked = me.ready;
   const colorOf = (startupId) => startupColor(board.startups.findIndex((s) => s.id === startupId));
@@ -271,26 +271,19 @@ function TurnView({ code, token, board, me, setMe, run, refreshMe, trader }) {
     sessionStorage.setItem(`turn_tab_${code}`, String(tab));
   }, [tab, code]);
 
-  const goTo = (index) => {
-    const el = pager.current;
-    if (!el) return;
-    setTab(index);
-    isAutoScrolling.current = true;
-    el.scrollTo({ left: index * el.clientWidth, behavior: 'smooth' });
-  };
+  const goTo = (index) => setTab(index);
 
-  const onScroll = () => {
-    if (isAutoScrolling.current) {
-      return;
-    }
-    const el = pager.current;
-    const index = Math.round(el.scrollLeft / el.clientWidth);
-    if (index !== tab) setTab(index);
-  };
+  // МАГИЯ ЗДЕСЬ: библиотека сама отсекает вертикальные скроллы
+  const swipeHandlers = useSwipeable({
+    onSwipedLeft: () => { if (tab === 0) setTab(1); },
+    onSwipedRight: () => { if (tab === 1) setTab(0); },
+    preventScrollOnSwipe: false, // Не дает странице скроллиться во время свайпа вкладки
+    trackMouse: false, // Игнорируем мышь, только тач
+  });
 
   const buyTip = async () => {
     setBusy(true);
-    await trader.flushAll(); // the server must know about every trade before it checks the cash
+    await trader.flushAll();
     const result = await run(() => api.insider(code, token));
     if (result) setMe(result.me);
     else await refreshMe();
@@ -321,44 +314,52 @@ function TurnView({ code, token, board, me, setMe, run, refreshMe, trader }) {
           className="tab" onClick={() => goTo(1)}>{t('tabTrade')}</button>
       </div>
 
-      <div className="pager" ref={pager} onScroll={onScroll} onScrollEnd={() => { isAutoScrolling.current = false; }}>
-        <section className="page" id="page-news" role="tabpanel" aria-labelledby="tab-news">
-          {board.turn_no === 1 && <p className="notice">{t('introTurn')}</p>}
+      <div className="pager" {...swipeHandlers}>
+        <div 
+          className="pager-inner" 
+          style={{ 
+            transform: `translateX(-${tab * 100}%)`,
+            transition: 'transform 0.3s cubic-bezier(0.25, 1, 0.5, 1)'
+          }}
+        >
+          <section className="page" id="page-news" role="tabpanel" aria-labelledby="tab-news">
+            {board.turn_no === 1 && <p className="notice">{t('introTurn')}</p>}
 
-          <div className="panel tips">
-            <h2>{t('tips')}</h2>
-            <p className="muted">{t('tipsHelp')}</p>
-            <button className="btn coral" onClick={buyTip}
-              disabled={busy || locked || me.cash < me.insider_cost || me.insiders_left === 0 || board.turn_no < 2}>
-              {t('buyTip', { cost: me.insider_cost })}
-            </button>
-            {me.insiders_left === 0 && <p className="muted" role="status">{t('noTipsLeft')}</p>}
-            {thisTurn.length > 0 && (
-              <ul className="tip-list" aria-label={t('yourTips')}>
-                {thisTurn.map((tip, i) => <TipCard key={`${tip.startup_id}-${i}`} tip={tip} color={colorOf(tip.startup_id)} />)}
-              </ul>
-            )}
-            {earlier.length > 0 && (
-              <details className="about">
-                <summary>{t('earlierTips')}</summary>
-                <ul className="tip-list">
-                  {earlier.map((tip, i) => <TipCard key={`${tip.turn}-${i}`} tip={tip} color={colorOf(tip.startup_id)} />)}
+            <div className="panel tips">
+              <h2>{t('tips')}</h2>
+              <p className="muted">{t('tipsHelp')}</p>
+              <button className="btn coral" onClick={buyTip}
+                disabled={busy || locked || me.cash < me.insider_cost || me.insiders_left === 0 || board.turn_no < 2}>
+                {t('buyTip', { cost: me.insider_cost })}
+              </button>
+              {me.insiders_left === 0 && <p className="muted" role="status">{t('noTipsLeft')}</p>}
+              {thisTurn.length > 0 && (
+                <ul className="tip-list" aria-label={t('yourTips')}>
+                  {thisTurn.map((tip, i) => <TipCard key={`${tip.startup_id}-${i}`} tip={tip} color={colorOf(tip.startup_id)} />)}
                 </ul>
-              </details>
-            )}
-          </div>
+              )}
+              {earlier.length > 0 && (
+                <details className="about">
+                  <summary>{t('earlierTips')}</summary>
+                  <ul className="tip-list">
+                    {earlier.map((tip, i) => <TipCard key={`${tip.turn}-${i}`} tip={tip} color={colorOf(tip.startup_id)} />)}
+                  </ul>
+                </details>
+              )}
+            </div>
 
-          {board.startups.map((s, i) => (
-            <NewsCard key={s.id} startup={s} index={i} turnNo={board.turn_no} />
-          ))}
-        </section>
+            {board.startups.map((s, i) => (
+              <NewsCard key={s.id} startup={s} index={i} turnNo={board.turn_no} />
+            ))}
+          </section>
 
-        <section className="page" id="page-trade" role="tabpanel" aria-labelledby="tab-trade">
-          {board.startups.map((s, i) => (
-            <TradeCard key={s.id} startup={s} index={i} shares={me.owned[s.id] || 0}
-              cash={me.cash} locked={locked} onTap={trader.tap} />
-          ))}
-        </section>
+          <section className="page" id="page-trade" role="tabpanel" aria-labelledby="tab-trade">
+            {board.startups.map((s, i) => (
+              <TradeCard key={s.id} startup={s} index={i} shares={me.owned[s.id] || 0}
+                cash={me.cash} locked={locked} onTap={trader.tap} />
+            ))}
+          </section>
+        </div>
       </div>
 
       <div className="ready-bar">

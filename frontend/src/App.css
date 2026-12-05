@@ -228,9 +228,10 @@ button, input, select, textarea { font: inherit; }
 .tab { flex: 1; min-height: 44px; border: 2px solid var(--ink); background: transparent; color: var(--ink);
   border-radius: 12px; font-weight: 700; font-size: 1rem; cursor: pointer; }
 .tab[aria-selected="true"] { background: var(--ink); color: #fff; }
-.pager { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; align-items: flex-start; }
+.pager { display: flex; width: 100%; touch-action: pan-y; overflow-x: clip; overflow-y: visible; }
+.pager-inner { display: flex; width: 100%; will-change: transform; }
 .pager::-webkit-scrollbar { display: none; }
-.page { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; padding: 6px 14px 16px; display: flex; flex-direction: column; gap: 14px; }
+.page { flex: 0 0 100%; min-width: 0; padding: 6px 14px 120px; display: flex; flex-direction: column; gap: 14px; }
 .trade-card { gap: 8px; }
 
 /* ---------- results: what each startup brought to the budget ---------- */
