@@ -352,3 +352,25 @@ fieldset.content-block legend { font-weight: 600; padding: 0 6px; color: var(--m
   margin-bottom: 8px;
   margin-top: 10px;
 }
+
+/* ------------ Loader ------------ */
+.spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.75s linear infinite;
+  margin-right: 8px;
+  vertical-align: middle;
+  opacity: 0.8;
+}
+.btn.small .spinner {
+  width: 12px;
+  height: 12px;
+  margin-right: 6px;
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}

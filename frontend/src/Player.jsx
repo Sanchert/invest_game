@@ -261,7 +261,9 @@ function TurnView({ code, token, board, me, setMe, run, refreshMe, trader }) {
   });
   
   const confirmTimer = useRef();
-  const locked = me.ready;
+  // Блокируем торговлю, если игрок уже готов ИЛИ если идет отправка на сервер
+  const locked = me.ready || busy; 
+  
   const colorOf = (startupId) => startupColor(board.startups.findIndex((s) => s.id === startupId));
   const thisTurn = me.insiders.filter((i) => i.turn === board.turn_no);
   const earlier = me.insiders.filter((i) => i.turn < board.turn_no);
@@ -273,20 +275,22 @@ function TurnView({ code, token, board, me, setMe, run, refreshMe, trader }) {
 
   const goTo = (index) => setTab(index);
 
-  // МАГИЯ ЗДЕСЬ: библиотека сама отсекает вертикальные скроллы
   const swipeHandlers = useSwipeable({
     onSwipedLeft: () => { if (tab === 0) setTab(1); },
     onSwipedRight: () => { if (tab === 1) setTab(0); },
-    preventScrollOnSwipe: false, // Не дает странице скроллиться во время свайпа вкладки
-    trackMouse: false, // Игнорируем мышь, только тач
+    preventScrollOnSwipe: false, // Разрешаем вертикальный скролл
+    trackMouse: false,
   });
 
   const buyTip = async () => {
     setBusy(true);
-    await trader.flushAll();
-    const result = await run(() => api.insider(code, token));
-    if (result) setMe(result.me);
-    else await refreshMe();
+    const tradeSuccess = await trader.flushAll();
+    
+    if (tradeSuccess) {
+      const result = await run(() => api.insider(code, token));
+      if (result) setMe(result.me);
+      else await refreshMe();
+    }
     setBusy(false);
   };
 
@@ -297,11 +301,17 @@ function TurnView({ code, token, board, me, setMe, run, refreshMe, trader }) {
       confirmTimer.current = setTimeout(() => setConfirming(false), 4000);
       return;
     }
+    
     setBusy(true);
-    await trader.flushAll();
-    await run(() => api.ready(code, token));
-    await refreshMe();
-    setConfirming(false);
+    const tradeSuccess = await trader.flushAll();
+    
+    if (tradeSuccess) {
+      // Только если все трейды прошли успешно, говорим серверу "готов"
+      await run(() => api.ready(code, token));
+      await refreshMe();
+      setConfirming(false);
+    }
+    
     setBusy(false);
   };
 
@@ -330,6 +340,7 @@ function TurnView({ code, token, board, me, setMe, run, refreshMe, trader }) {
               <p className="muted">{t('tipsHelp')}</p>
               <button className="btn coral" onClick={buyTip}
                 disabled={busy || locked || me.cash < me.insider_cost || me.insiders_left === 0 || board.turn_no < 2}>
+                {busy && <span className="spinner"></span>}
                 {t('buyTip', { cost: me.insider_cost })}
               </button>
               {me.insiders_left === 0 && <p className="muted" role="status">{t('noTipsLeft')}</p>}
@@ -363,14 +374,15 @@ function TurnView({ code, token, board, me, setMe, run, refreshMe, trader }) {
       </div>
 
       <div className="ready-bar">
-        {locked ? (
+        {me.ready ? (
           <p className="waiting" role="status">
             {t('waitingOthers')} · {t('teamsDone', { n: done, total: board.teams.length })}
           </p>
         ) : (
           <>
-            {confirming && <p className="confirm-hint" role="status">{t('confirmAgain')}</p>}
+            {confirming && !busy && <p className="confirm-hint" role="status">{t('confirmAgain')}</p>}
             <button className={`btn ${confirming ? 'coral' : 'primary'}`} onClick={confirm} disabled={busy}>
+              {busy && <span className="spinner"></span>}
               {t('confirmDone')}
             </button>
           </>

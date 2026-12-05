@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import ActiveGames from './ActiveGames.jsx';
 import { request } from './connection/http.js'
+
 export default function ContentEditor({ onRefresh }) {
   const [startups, setStartups] = useState([]);
   const [selectedSlug, setSelectedSlug] = useState('');
@@ -96,7 +97,7 @@ export default function ContentEditor({ onRefresh }) {
 
     setStatus({ type: 'loading', msg: 'Удаление...' });
     try {
-      await request(`startups/${selectedSlug}`, {
+      await request(`/startups/${selectedSlug}`, {
         method: 'DELETE',
       });
 
@@ -247,22 +248,14 @@ export default function ContentEditor({ onRefresh }) {
         </fieldset>
 
         <div style={{ display: 'flex', gap: '10px', marginTop: '10px' }}>
-          <button
-            className="btn primary"
-            onClick={handleSave}
-            disabled={status.type === 'loading' || !form.slug}
-            style={{ flex: 1 }}
-          >
+          <button className="btn primary" onClick={handleSave} disabled={status.type === 'loading' || !form.slug} style={{ flex: 1 }}>
+            {status.type === 'loading' && <span className="spinner"></span>}
             {status.type === 'loading' ? 'Сохранение...' : 'Сохранить стартап'}
           </button>
 
           {selectedSlug && (
-            <button
-              className="btn danger"
-              onClick={handleDelete}
-              disabled={status.type === 'loading'}
-              style={{ width: 'auto', padding: '0 20px' }}
-            >
+            <button className="btn danger" onClick={handleDelete} disabled={status.type === 'loading'} style={{ width: 'auto', padding: '0 20px' }}>
+              {status.type === 'loading' && <span className="spinner"></span>}
               Удалить
             </button>
           )}
