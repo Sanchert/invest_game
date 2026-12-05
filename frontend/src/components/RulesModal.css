@@ -1,0 +1,68 @@
+.rules-overlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background-color: rgba(15, 23, 42, 0.85); /* Темный фон */
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 9999; /* Поверх всего */
+  padding: 20px;
+  backdrop-filter: blur(4px); /* Легкое размытие фона (опционально) */
+}
+
+.rules-content {
+  background: #ffffff;
+  border-radius: 12px;
+  width: 100%;
+  max-width: 650px;
+  max-height: 90vh; /* Чтобы окно не вылезало за пределы экрана */
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2);
+}
+
+.rules-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px 24px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.rules-header h2 { margin: 0; font-size: 1.3rem; }
+
+.rules-close {
+  background: none;
+  border: none;
+  font-size: 1.5rem;
+  cursor: pointer;
+  color: #64748b;
+}
+
+.rules-body {
+  padding: 24px;
+  overflow-y: auto; /* Включает прокрутку ТОЛЬКО внутри окна */
+  color: #334155;
+  line-height: 1.6;
+}
+
+.rules-body h3 { color: #0f172a; margin-top: 1.5rem; margin-bottom: 0.5rem; }
+.rules-body p { margin-bottom: 1rem; }
+
+.rules-footer {
+  padding: 16px 24px;
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.rules-btn {
+  background-color: #f59e0b;
+  color: white;
+  border: none;
+  padding: 10px 24px;
+  border-radius: 8px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}

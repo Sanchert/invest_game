@@ -1,6 +1,9 @@
 /** Language detection and dictionary — no React dependency. */
 
 const en = {
+  // rules
+  rules: 'Как играть',
+  // Game Name
   appName: 'Invest Game',
   // landing
   hostTitle: 'Open a board',
@@ -111,6 +114,9 @@ const en = {
 };
 
 const ru = {
+  // rules
+  rules: 'Как играть',
+  // game
   appName: 'Инвест-игра',
   hostTitle: 'Открыть табло',
   hostText: 'Выведите его на проектор. Команды заходят с телефонов.',
@@ -187,7 +193,7 @@ const ru = {
   loading: 'Загрузка…',
   leaveBoard: 'Выйти с табло',
   leaveBoardConfirm: 'Игра продолжится. Табло можно открыть снова по тому же коду комнаты. Выйти с табло?',
-
+  
   // validation
   errRequired: 'Заполните поле.',
   errWhole: 'Введите целое число.',

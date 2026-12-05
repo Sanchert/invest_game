@@ -371,7 +371,7 @@ fieldset.content-block legend { font-weight: 600; padding: 0 6px; color: var(--m
   margin-top: 10px;
 }
 
-/* ------------ Loader ------------ */
+/* ---------- Loader ---------- */
 .spinner {
   display: inline-block;
   width: 14px;
@@ -391,4 +391,54 @@ fieldset.content-block legend { font-weight: 600; padding: 0 6px; color: var(--m
 }
 @keyframes spin {
   to { transform: rotate(360deg); }
+}
+
+/* ---------- Game Guide ---------- */
+/* Обертка для элементов в шапке */
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px; /* Расстояние между кнопкой правил и сменой языка */
+}
+
+/* Кнопка правил */
+.rules-trigger-btn {
+  background: none;
+  border: 1px solid #cbd5e1;
+  color: #475569;
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.2s ease;
+}
+
+.rules-trigger-btn:hover {
+  background: #f8fafc;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+
+/* Специфичный стиль для мобильной версии (только иконка) */
+.rules-trigger-btn.mobile-icon {
+  padding: 0;
+  width: 32px;
+  height: 32px;
+  justify-content: center;
+  border-radius: 50%;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+/* Шапка мобильной версии */
+.phone-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  margin-bottom: 20px;
 }

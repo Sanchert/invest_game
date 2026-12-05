@@ -11,6 +11,7 @@ import PriceChart from './PriceChart.jsx';
 import { t, useT } from './strings.js';
 import { formatClock, signed, startupColor } from './ui.js';
 import { useTrader } from './useTrader.js';
+import RulesModal from './components/RulesModal.jsx';
 
 const STORAGE_CODE = 'join_room_code';
 const STORAGE_NAME = 'join_team_name';
@@ -18,13 +19,25 @@ const STORAGE_NAME = 'join_team_name';
 export default function Player({ code }) {
   const t = useT();
   const [session, setSession] = useState(() => loadSession(code));
+  const [showRules, setShowRules] = useState(false);
   if (!session) {
     return (
       <div className="phone">
         <div className="phone-pad">
-          <h1 className="phone-title">{t('appName')}</h1>
+          {/* Шапка мобильной версии */}
+          <div className="phone-header">
+            <h1 className="phone-title">{t('appName')}</h1>
+            <button type="button" 
+              className="rules-trigger-btn mobile-icon" 
+              onClick={() => setShowRules(true)}
+              title={t('rules') || 'Правила'}>
+              ?
+            </button>
+          </div>
           <JoinForm fixedCode={code} onJoined={(_room, s) => setSession(s)} />
         </div>
+        {/* Модалка должна быть и здесь */}
+        <RulesModal isOpen={showRules} onClose={() => setShowRules(false)} />
       </div>
     );
   }

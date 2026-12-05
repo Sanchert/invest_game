@@ -9,6 +9,7 @@ import { useT } from './strings.js';
 import { validateGameForm } from './validation.js';
 import { useAuth } from './hooks/useAuth.js';
 import { request } from './connection/http.js';
+import RulesModal from './components/RulesModal.jsx';
 
 const STORAGE_KEY = 'host_form_values';
 
@@ -198,23 +199,31 @@ export default function Landing() {
   const auth = useAuth();
   // ДОБАВЛЯЕМ КЛЮЧ ДЛЯ ОБНОВЛЕНИЯ:
   const [refreshKey, setRefreshKey] = useState(0);
-
+  const [showRules, setShowRules] = useState(false);
   return (
     <div className="landing">
       <div className="landing-header">
         <h1>{t('appName')}</h1>
-        <LanguageSwitcher />
+        {/* Обертка для кнопок в шапке, чтобы они стояли в ряд */}
+        <div className="header-actions">
+          <button 
+            type="button" 
+            className="rules-trigger-btn" 
+            onClick={() => setShowRules(true)}
+          >
+            ❓ {t('rules') || 'Как играть'}
+          </button>
+          <LanguageSwitcher />
+        </div>
       </div>
       <AddressBar />
       <div className="landing-grid">
         {auth.role === 'host' ? (
           <div className="host-dashboard">
             <div className="host-col">
-              {/* key={refreshKey} заставит HostForm перезагрузиться и заново запросить список */}
               <HostForm key={refreshKey} />
             </div>
             <div className="host-col">
-              {/* Передаем функцию, которая увеличит ключ при сохранении */}
               <ContentEditor onRefresh={() => setRefreshKey(k => k + 1)} />
             </div>
           </div>
@@ -222,6 +231,8 @@ export default function Landing() {
           <JoinForm onJoined={(room) => window.location.assign(`/play/${room}`)} />
         )}
       </div>
+      {/* Рендерим модалку в самом низу */}
+      <RulesModal isOpen={showRules} onClose={() => setShowRules(false)} />
     </div>
   );
 }
