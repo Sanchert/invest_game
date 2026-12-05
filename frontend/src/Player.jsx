@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import Chart from './Chart.jsx';
 import {
-  api, clearSession, loadSession, NETWORK_ERROR, useCountdown, usePoll,
+  api, clearSession, loadSession, NETWORK_ERROR, useCountdown,
 } from './connection/index.js';
+import { useGameStream } from './hooks/useGameStream.js';
 import { PHASE } from './constants.js';
 import JoinForm from './JoinForm.jsx';
 import PriceList from './PriceList.jsx';
@@ -54,15 +55,76 @@ export default function Player({ code }) {
 
 function Game({ code, token, onLost }) {
   const t = useT();
-  const pausedRef = useRef(false); // true while the screen shows unconfirmed trades
-  const [board, , boardError] = usePoll(() => api.board(code), 2000, [code]);
-  const [me, setMe, meError] = usePoll(() => api.me(code, token), 2000, [code, token], pausedRef);
+  const pausedRef = useRef(false);
+
+  const [board, setBoard] = useState(null);
+  const [me, setMe] = useState(null);
+  const [boardError, setBoardError] = useState(null);
   const [toast, setToast] = useState('');
   const toastTimer = useRef();
 
+  // 1. Обновление данных (вызывается по SSE или при монтировании)
+  const refresh = useCallback(async () => {
+    try {
+      const newBoard = await api.board(code);
+      setBoard(newBoard);
+      setBoardError(null);
+    } catch (err) {
+      setBoardError(err);
+    }
+
+    if (!pausedRef.current) {
+      try {
+        const newMe = await api.me(code, token);
+        setMe(newMe);
+      } catch (err) {
+        // Если игра удалена (404) или токен окончательно протух (401) — выкидываем
+        if (err.status === 401 || err.status === 404) {
+          onLost();
+        }
+      }
+    }
+  }, [code, token, onLost]);
+
+  useGameStream(code, refresh);
+
+  // 2. Первичная загрузка
   useEffect(() => {
-    if (meError && (meError.status === 401 || meError.status === 404)) onLost();
-  }, [meError, onLost]);
+    refresh();
+  }, [refresh]);
+
+  // 3. Фоновый Heartbeat (раз в 10 секунд), чтобы сервер не удалял из лобби
+  useEffect(() => {
+    const pingServer = async () => {
+      // Отправляем только если вкладка активна, чтобы не тратить трафик
+      if (document.visibilityState === 'visible') {
+        try {
+          await api.me(code, token);
+        } catch (err) {
+          // Если сервер говорит 401, значит игрока уже удалили
+          if (err.status === 401 || err.status === 404) {
+             // Не вызываем onLost здесь, чтобы не было двойного срабатывания,
+             // просто ждем, когда сработает основной refresh
+          }
+        }
+      }
+    };
+
+    pingServer();
+    const intervalId = setInterval(pingServer, 10000);
+
+    return () => clearInterval(intervalId);
+  }, [code, token]);
+
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        refresh();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, [refresh]);
 
   const flash = (message) => {
     setToast(message);
@@ -70,7 +132,6 @@ function Game({ code, token, onLost }) {
     toastTimer.current = setTimeout(() => setToast(''), 4000);
   };
 
-  /** Runs a player action; shows the server's message if it is refused (and returns null). */
   const run = async (action) => {
     try {
       return await action();

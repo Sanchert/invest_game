@@ -8,21 +8,22 @@ from pathlib import Path
 from typing import Optional
 
 from fastapi import Body, Depends, FastAPI, Header, Request, Response
-from fastapi.responses import JSONResponse, FileResponse
+from fastapi.responses import JSONResponse, FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from sqlalchemy import select, func
 
+from config import public_url
+from constants import ErrorCode
+from database import Base, engine as db_engine, get_db
 import game as game_engine
+from game import GameError
 import models as models  # noqa: F401  (registers the tables)
 import rules as rules
-from database import Base, engine as db_engine, get_db
-from constants import ErrorCode
-from game import GameError
-from config import public_url
 from schemas import (BoardOut, ConfigOut, CreateGameIn, CreateGameOut, InsiderBought, JoinIn,
                      JoinOut, MeOut, TradeIn)
+from sse import broadcaster
 
 # Импортируем наши новые функции безопасности
 from security import get_current_user, require_host
@@ -48,6 +49,7 @@ async def timer_loop() -> None:
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(db_engine)
     game_engine.seed_from_dir(CONTENT_DIR)
+    broadcaster.set_loop(asyncio.get_running_loop()) # <--- ДОБАВИТЬ
     task = asyncio.create_task(timer_loop())
     try:
         yield
@@ -214,12 +216,35 @@ def list_active_games(db: Session = Depends(get_db), host: dict = Depends(requir
     games = db.query(models.Game).filter(models.Game.phase != "FINISHED").all()
     return [{"room_code": g.room_code, "phase": g.phase} for g in games]
 
+
+@app.get("/api/games/{code}/stream")
+async def stream_game(code: str, request: Request):
+    queue = broadcaster.connect(code)
+    async def event_generator():
+        try:
+            while True:
+                if await request.is_disconnected():
+                    break
+                try:
+                    message = await asyncio.wait_for(queue.get(), timeout=15.0)
+                    yield message
+                except asyncio.TimeoutError:
+                    yield ": keep-alive\n\n"
+        except asyncio.CancelledError:
+            pass
+        finally:
+            broadcaster.disconnect(code, queue)
+            
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
+
+
 @app.post("/api/games/{code}/finish")
 def force_finish_game(code: str, db: Session = Depends(get_db), host: dict = Depends(require_host)):
     game = db.query(models.Game).filter(models.Game.room_code == code).first()
     if game:
         game.phase = "FINISHED"
         db.commit()
+        broadcaster.broadcast(code, {"type": "update"})
     return {"status": "ok"}
 
 @app.get("/api/config", response_model=ConfigOut)
@@ -250,6 +275,7 @@ def board(code: str, db: Session = Depends(get_db)):
 @app.post("/api/games/{code}/join", response_model=JoinOut)
 def join(code: str, body: JoinIn, db: Session = Depends(get_db)):
     team, token = game_engine.join_game(db, code, body.name)
+    broadcaster.broadcast(code, {"type": "update"})
     return JoinOut(team_id=team.id, name=team.name, token=token)
 
 
@@ -266,16 +292,19 @@ def me(code: str, token: Optional[str] = TeamToken, db: Session = Depends(get_db
 @app.post("/api/games/{code}/ready", status_code=204)
 def ready(code: str, token: Optional[str] = TeamToken, db: Session = Depends(get_db)):
     game_engine.set_ready(db, code, token, True)
+    broadcaster.broadcast(code, {"type": "update"})
 
 
 @app.post("/api/games/{code}/unready", status_code=204)
 def unready(code: str, token: Optional[str] = TeamToken, db: Session = Depends(get_db)):
     game_engine.set_ready(db, code, token, False)
+    broadcaster.broadcast(code, {"type": "update"})
 
 
 @app.post("/api/games/{code}/leave", status_code=204)
 def leave(code: str, token: Optional[str] = TeamToken, db: Session = Depends(get_db)):
     game_engine.leave_game(db, code, token)
+    broadcaster.broadcast(code, {"type": "update"})
 
 
 @app.post("/api/games/{code}/trade", response_model=MeOut)
@@ -285,7 +314,9 @@ def trade(code: str, body: TradeIn, token: Optional[str] = TeamToken, db: Sessio
 
 @app.post("/api/games/{code}/insider", response_model=InsiderBought)
 def insider(code: str, token: Optional[str] = TeamToken, db: Session = Depends(get_db)):
-    return game_engine.buy_insider(db, code, token)
+    result = game_engine.buy_insider(db, code, token)
+    broadcaster.broadcast(code, {"type": "update"})
+    return result
 
 
 @app.post("/api/admin/content")

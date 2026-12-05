@@ -10,6 +10,7 @@ from constants import Phase
 from database import SessionLocal
 from game.phases import tick
 from models import Game, utcnow
+from sse import broadcaster
 
 log = logging.getLogger("invest")
 _last_cleanup = 0.0
@@ -30,15 +31,30 @@ def cleanup(db: Session) -> None:
 def tick_all() -> None:
     """Called once a second by the background timer."""
     global _last_cleanup
+    changed_rooms = []
     with SessionLocal() as db:
         ids = list(db.scalars(select(Game.id).where(Game.phase != Phase.FINISHED)))
     for game_id in ids:
         with SessionLocal() as db:
             try:
+                game = db.get(Game, game_id) 
+                if not game:
+                    continue
+                old_phase = game.phase
+
                 tick(db, game_id)
+
+                db.refresh(game)
+                if game.phase != old_phase:
+                    changed_rooms.append(game.room_code)
+
             except Exception:
                 db.rollback()
                 log.exception("tick failed for game %s", game_id)
+
+    for room in changed_rooms:
+        broadcaster.broadcast(room, {"type": "update"})
+
     now = datetime.now().timestamp()
     if now - _last_cleanup > settings.CLEANUP_EVERY_SECONDS:
         _last_cleanup = now

@@ -1,13 +1,15 @@
+import { useState, useEffect, useCallback } from 'react';
 import Chart from './Chart.jsx';
 import PriceChart from './PriceChart.jsx';
 import { PHASE } from './constants.js';
 import PriceList from './PriceList.jsx';
 import QrCode from './QrCode.jsx';
 import {
-  api, displayAddress, isLocalOnly, playerUrl, useCountdown, usePoll, useServerAddress,
+  api, displayAddress, isLocalOnly, playerUrl, useCountdown, useServerAddress,
 } from './connection/index.js';
 import { formatClock, startupColor } from './ui.js';
 import { useT } from './strings.js';
+import { useGameStream } from './hooks/useGameStream.js';
 
 function LeaveBoard({ phase }) {
   const t = useT();
@@ -21,7 +23,29 @@ function LeaveBoard({ phase }) {
 
 export default function Board({ code }) {
   const t = useT();
-  const [board, , error] = usePoll(() => api.board(code), 1500, [code]);
+  
+  // 1. Заменяем usePoll на обычные состояния
+  const [board, setBoard] = useState(null);
+  const [error, setError] = useState(null);
+
+  // 2. Функция обновления данных
+  const refresh = useCallback(async () => {
+    try {
+      const data = await api.board(code);
+      setBoard(data);
+      setError(null);
+    } catch (err) {
+      setError(err);
+    }
+  }, [code]);
+
+  // 3. Подключаем SSE (сервер пришлет сигнал, мы вызовем refresh)
+  useGameStream(code, refresh);
+
+  // 4. Первичная загрузка данных при открытии табло
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
 
   if (!board) {
     const message = error?.status === 404 ? t('gameNotFound')

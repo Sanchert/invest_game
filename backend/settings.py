@@ -7,5 +7,5 @@ RESULTS_SECONDS = 15        # how long the results of a turn stay on screen
 MIN_TEAMS = 2               # teams needed before the start countdown can begin
 MAX_TEAMS = 20
 COUNTDOWN_SECONDS = 10      # lobby countdown once every joined team is ready
-STALE_LOBBY_SECONDS = 60    # a team that stops polling in the lobby is dropped
+STALE_LOBBY_SECONDS = 300    # a team that stops polling in the lobby is dropped
 CLEANUP_EVERY_SECONDS = 60
