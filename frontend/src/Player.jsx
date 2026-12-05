@@ -6,6 +6,7 @@ import {
 import { PHASE } from './constants.js';
 import JoinForm from './JoinForm.jsx';
 import PriceList from './PriceList.jsx';
+import { useSwipeable } from 'react-swipeable';
 import PriceChart from './PriceChart.jsx';
 import { t, useT } from './strings.js';
 import { formatClock, signed, startupColor } from './ui.js';
