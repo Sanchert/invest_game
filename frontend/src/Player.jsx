@@ -273,6 +273,14 @@ function TurnView({ code, token, board, me, setMe, run, refreshMe, trader }) {
 
   const goTo = (index) => setTab(index);
 
+  // МАГИЯ ЗДЕСЬ: библиотека сама отсекает вертикальные скроллы
+  const swipeHandlers = useSwipeable({
+    onSwipedLeft: () => { if (tab === 0) setTab(1); },
+    onSwipedRight: () => { if (tab === 1) setTab(0); },
+    preventScrollOnSwipe: false, // Не дает странице скроллиться во время свайпа вкладки
+    trackMouse: false, // Игнорируем мышь, только тач
+  });
+
   const buyTip = async () => {
     setBusy(true);
     await trader.flushAll();
@@ -306,7 +314,7 @@ function TurnView({ code, token, board, me, setMe, run, refreshMe, trader }) {
           className="tab" onClick={() => goTo(1)}>{t('tabTrade')}</button>
       </div>
 
-      <div className="pager">
+       <div className="pager" {...swipeHandlers}>
         <div 
           className="pager-inner" 
           style={{ 
