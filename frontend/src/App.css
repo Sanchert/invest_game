@@ -442,3 +442,39 @@ fieldset.content-block legend { font-weight: 600; padding: 0 6px; color: var(--m
   width: 100%;
   margin-bottom: 20px;
 }
+
+/* 1. Базовые настройки для плавности и мобильных устройств */
+button, 
+.btn, 
+.step, 
+.tab, 
+.lang-btn, 
+.rules-trigger-btn, 
+.rules-btn, 
+.rules-close,
+.leave-board { transition: transform 0.1s ease, filter 0.1s ease, background-color 0.1s ease, color 0.1s ease; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+/* 2. Общий эффект нажатия (сжатие) для всех активных кнопок */
+button:active:not(:disabled),
+.btn:active:not(:disabled),
+.step:active:not(:disabled),
+.tab:active,
+.lang-btn:active,
+.rules-trigger-btn:active,
+.rules-btn:active,
+.rules-close:active,
+.leave-board:active { transform: scale(0.96); }
+/* 3. Кнопки с заливкой (чуть темнеют при нажатии) */
+.btn.primary:active:not(:disabled) { filter: brightness(0.85); }
+.btn.coral:active:not(:disabled) { filter: brightness(0.85); }
+/* 4. Прозрачные кнопки (получают легкий фон при нажатии) */
+.btn.ghost:active:not(:disabled),
+.btn.secondary:active:not(:disabled) { background-color: rgba(22, 38, 74, 0.08); }
+/* Красная кнопка (например, удалить) */
+.btn.danger:active:not(:disabled) { background-color: #B3261E; color: #fff; }
+/* Кнопка "выйти" (текстовая) — ей не нужно сжатие, просто легкое затухание */
+.btn.link:active:not(:disabled) { opacity: 0.6; transform: scale(1); }
+/* 5. Специфичные элементы */
+/* Шаговые кнопки (+1, -1) маленькие, им нужно более заметное сжатие */
+.step:active:not(:disabled) { transform: scale(0.85); background-color: #cbd5e1; }
+/* Вкладки (Новости/Торговля) */
+.tab:active { opacity: 0.8; }
