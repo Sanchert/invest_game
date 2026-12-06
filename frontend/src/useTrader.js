@@ -4,7 +4,7 @@ export function useTrader({ me, prices, send, setMe, refresh, pausedRef }) {
   const [unsettled, setUnsettled] = useState({});
   const unsent = useRef({});
   const inFlight = useRef(0);
-  const flushing = useRef(false); // Защита от параллельных вызовов
+  const flushing = useRef(false);
 
   const updatePaused = () => {
     if (pausedRef) {
@@ -24,7 +24,7 @@ export function useTrader({ me, prices, send, setMe, refresh, pausedRef }) {
   }, [me, unsettled, prices]);
 
   const tap = (id, shares) => {
-    if (flushing.current) return; // Блокируем клики, пока идет отправка
+    if (flushing.current) return;
     const price = prices[id];
     if (shares > 0 && (!price || view.cash < shares * price)) return;
     if (shares < 0 && (view.owned[id] || 0) < -shares) return;
@@ -34,12 +34,14 @@ export function useTrader({ me, prices, send, setMe, refresh, pausedRef }) {
     updatePaused();
   };
 
-  /** Отправляет всё по очереди. Возвращает true, если всё успешно, false — если была ошибка. */
   const flushAll = useCallback(async () => {
     if (flushing.current) return false;
     
-    const ids = Object.keys(unsent.current).filter(id => unsent.current[id] !== 0);
-    if (ids.length === 0) return true; // Нечего отправлять
+    let ids = Object.keys(unsent.current).filter(id => unsent.current[id] !== 0);
+    if (ids.length === 0) return true;
+
+    // КРИТИЧЕСКИ ВАЖНО: Сначала продажи (отрицательные), потом покупки (положительные)
+    ids.sort((a, b) => unsent.current[a] - unsent.current[b]);
 
     flushing.current = true;
     inFlight.current += 1;
@@ -49,18 +51,19 @@ export function useTrader({ me, prices, send, setMe, refresh, pausedRef }) {
     try {
       for (const id of ids) {
         const delta = unsent.current[id];
-        unsent.current[id] = 0; // Очищаем сразу
-
-        // Отправляем ОДИН запрос и ждем ответа
-        const confirmed = await send(Number(id), delta);
-
-        if (confirmed) {
-          setMe(confirmed);
-          setUnsettled((u) => ({ ...u, [id]: (u[id] || 0) - delta }));
-        } else {
-          // Сервер отказал (недостаточно денег или акций)
+        
+        try {
+          // Отправляем запрос (функция send должна выбрасывать ошибку при неудаче)
+          const confirmed = await send(Number(id), delta);
+          
+          if (confirmed) {
+            unsent.current[id] = 0;
+            setMe(confirmed);
+            setUnsettled((u) => ({ ...u, [id]: (u[id] || 0) - delta }));
+          }
+        } catch (err) {
           hasError = true;
-          break; // Прерываем цикл, дальше отправлять нет смысла
+          break; // Если одна сделка не прошла, останавливаем очередь
         }
       }
     } catch (err) {
@@ -71,7 +74,7 @@ export function useTrader({ me, prices, send, setMe, refresh, pausedRef }) {
       updatePaused();
 
       if (hasError) {
-        // Если была ошибка — сбрасываем и берем реальное состояние с сервера
+        // При ошибке очищаем корзину и синхронизируем реальный баланс с сервером
         unsent.current = {};
         setUnsettled({});
         await refresh();
