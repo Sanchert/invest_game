@@ -42,6 +42,7 @@ class News(Base):
     startup_id: Mapped[int] = mapped_column(_cascade("startups"), index=True)
     turn: Mapped[int] = mapped_column(Integer)
     text: Mapped[str] = mapped_column(Text)
+    image: Mapped[Optional[str]] = mapped_column(Text, default=None)
 
 
 class Insider(Base):

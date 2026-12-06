@@ -267,6 +267,7 @@ function LobbyView({ code, token, board, me, run, refreshMe }) {
 function NewsCard({ startup, index, turnNo }) {
   const t = useT();
   const body = turnNo === 1 ? startup.description : (startup.news ?? startup.description);
+  const hasImage = startup.open && startup.news && startup.news_images?.length;
   return (
     <article className={`ticket news-card ${startup.open ? '' : 'is-closed'}`}
       style={{ '--accent': startupColor(index) }}>
@@ -274,6 +275,9 @@ function NewsCard({ startup, index, turnNo }) {
         <h3>{startup.name}</h3>
         {!startup.open && <span className="tag">{t('closed')}</span>}
       </div>
+      {hasImage && startup.news_images.map((img, i) => (
+        <img key={i} className="news-image" src={img} alt="" loading="lazy" />
+      ))}
       <p className="ticket-body">{startup.open ? body : t('closedText')}</p>
       {turnNo > 1 && startup.open && startup.news && (
         <details className="about"><summary>{t('about')}</summary><p>{startup.description}</p></details>

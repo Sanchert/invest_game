@@ -123,6 +123,7 @@ function Lobby({ board }) {
 function StartupPanel({ startup, index, turnNo }) {
   const t = useT();
   const body = turnNo === 1 ? startup.description : (startup.news ?? startup.description);
+  const hasImage = startup.open && startup.news && startup.news_images?.length;
   return (
     <article className={`startup-panel ${startup.open ? '' : 'is-closed'}`}
       style={{ '--accent': startupColor(index) }}>
@@ -135,6 +136,9 @@ function StartupPanel({ startup, index, turnNo }) {
           </p>
         )}
       </header>
+      {hasImage && startup.news_images.map((img, i) => (
+        <img key={i} className="startup-news-image" src={img} alt="" loading="lazy" />
+      ))}
       {startup.open
         ? <p className="startup-body">{body}</p>
         : <p className="startup-body muted">{t('closedText')}</p>}
