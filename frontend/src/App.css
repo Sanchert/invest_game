@@ -136,25 +136,70 @@ button, input, select, textarea { font: inherit; }
 .leave-board { position: fixed; top: .5vw; right: 1vw; z-index: 20; background: none; border: 0; color: #fff;
   opacity: .45; font-size: .6em; padding: .3em .6em; border-radius: 6px; cursor: pointer; }
 .leave-board:hover, .leave-board:focus-visible { opacity: 1; background: rgba(255, 255, 255, .14); }
-.board { min-height: 100vh; background: var(--ink); color: #fff; display: flex; flex-direction: column; gap: 1.6vw;
-  padding: 2vw 3vw; font-size: clamp(14px, 1.45vw, 30px); }
+.board { min-height: 100vh; height: 100%; background: var(--ink); color: #fff; display: flex; 
+  flex-direction: column; gap: 1vw; padding: 2vw 3vw; font-size: clamp(14px, 1.45vw, 30px); }
 .board-center { align-items: center; justify-content: center; }
 .board-message { font-size: 2.4em; }
 .board .muted { color: rgba(255, 255, 255, .65); }
 .board h2 { font-size: 1.3em; margin-bottom: .6em; }
 .banner { background: var(--coral); padding: .4em 1em; border-radius: 8px; font-weight: 700; align-self: flex-start; }
-.board-top { display: flex; justify-content: space-between; align-items: baseline; gap: 2vw; }
-.turn-label { font-size: 2em; font-weight: 700; }
-.clock { font-size: 9vw; font-weight: 800; line-height: .9; font-variant-numeric: tabular-nums; color: var(--coin); }
+.board-top { display: flex; justify-content: space-between; align-items: center; gap: 2vw; }
+.turn-label {   font-size: 1.8em; font-weight: 700; margin: 0; }
+.clock { font-size: 6vw; font-weight: 800; line-height: .9; font-variant-numeric: tabular-nums; color: var(--coin); }
 .clock.urgent { color: var(--coral); }
 .clock.small { font-size: 3em; line-height: 1.1; }
 .room-small { font-size: 1.6em; font-weight: 800; letter-spacing: .2em; opacity: .7; }
-.board .timebar { height: 1.1vw; border-radius: 1vw; }
-.startup-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(15vw, 1fr)); gap: 1.2vw; flex: 1; align-content: start; }
-.startup-panel { background: var(--ink-2); border-top: .7vw solid var(--accent); border-radius: 1vw; padding: 1.4vw; display: flex; flex-direction: column; gap: .8em; }
+.board .timebar { height: 0.8vw; border-radius: 1vw; }
+
+.startup-row { 
+  display: flex; 
+  gap: 1.2vw; 
+  flex: 1; 
+  overflow-x: auto; /* Включаем горизонтальную прокрутку */
+  scroll-snap-type: x mandatory; /* Магнитная прокрутка */
+  padding-bottom: 1vh;
+  scrollbar-width: none; /* Скрываем полосу прокрутки для красоты */
+}
+.startup-row::-webkit-scrollbar {
+  display: none;
+}
+
+.startup-panel { 
+  background: var(--ink-2); 
+  border-top: .7vw solid var(--accent); 
+  border-radius: 1vw; 
+  padding: 1.4vw; 
+  display: flex; 
+  flex-direction: column; 
+  gap: .8em; 
+  
+  /* Ключевые изменения для карточки в ленте: */
+  flex: 0 0 24vw; /* Фиксированная ширина карточки (четверть экрана) */
+  scroll-snap-align: start;
+  max-height: 65vh; /* Ограничиваем высоту, чтобы карточка не улетала вниз */
+  overflow: hidden; /* Скрываем то, что не влезло */
+}
+
 .startup-panel h2 { font-size: 1.5em; margin: 0; }
 .startup-panel.is-closed { opacity: .5; }
-.startup-body { font-size: 1.15em; line-height: 1.4; white-space: pre-line; }
+
+.startup-body { 
+  font-size: 1.15em; 
+  line-height: 1.4; 
+  white-space: pre-line; 
+}
+
+/* НОВЫЙ КЛАСС: Обрезка длинного текста только на табло */
+.startup-body.board-clamp {
+  display: -webkit-box;
+  line-clamp: 7; /* Максимум 7 строк */
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  /* white-space: pre-line тут может конфликтовать с обрезкой, поэтому: */
+  white-space: normal; 
+}
+
 .board-foot { display: flex; justify-content: space-between; align-items: center; gap: 2vw; flex-wrap: wrap; }
 .foot-count { font-weight: 700; font-size: 1.2em; }
 .team-strip { display: flex; flex-wrap: wrap; gap: .6em; }
@@ -443,6 +488,17 @@ fieldset.content-block legend { font-weight: 600; padding: 0 6px; color: var(--m
   margin-bottom: 20px;
 }
 
+.board-text-clamp {
+  display: -webkit-box;
+  line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+
+
 /* 1. Базовые настройки для плавности и мобильных устройств */
 button, 
 .btn, 
@@ -478,3 +534,132 @@ button:active:not(:disabled),
 .step:active:not(:disabled) { transform: scale(0.85); background-color: #cbd5e1; }
 /* Вкладки (Новости/Торговля) */
 .tab:active { opacity: 0.8; }
+
+/* --- НОВЫЕ СТИЛИ ДЛЯ КАРУСЕЛИ --- */
+.startup-carousel {
+  flex: 1; /* Заставляет карусель занять ВСЁ оставшееся место */
+  min-height: 0; /* Важный хак для Flexbox, чтобы контент не вылезал */
+  width: 100%;
+  overflow: hidden; 
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.startup-panel {
+  box-sizing: border-box; 
+  background: var(--ink-2);
+  border-top: .7vw solid var(--accent);
+  border-radius: 1vw;
+  padding: 1.5vw; 
+  display: flex;
+  flex-direction: column;
+  gap: .8em;
+  
+  flex: 0 0 26vw; /* Чуть шире */
+  height: 100%;    /* Карточка растягивается на всю высоту карусели */
+  max-height: 60vh; /* Но не выше 60% экрана */
+  
+  transition: opacity 0.6s ease, transform 0.6s ease;
+  transform-origin: center center;
+}
+
+/* Лента с карточками */
+.startup-track {
+  display: flex;
+  gap: 2vw; 
+  align-items: center;
+  position: absolute; /* <--- ИСПРАВЛЕНИЕ */
+  left: 50%;          /* <--- ИСПРАВЛЕНИЕ */
+  will-change: transform;
+}
+
+/* Если карточек мало (обычный грид) */
+.startup-carousel:not(.is-carousel) .startup-track {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15vw, 1fr));
+  width: 100%;
+  transform: none !important;
+}
+.startup-carousel:not(.is-carousel) .startup-panel {
+  flex: auto;
+  height: auto;
+}
+
+/* ЭФФЕКТ ФОКУСА */
+.startup-panel.inactive {
+  transform: scale(0.85);
+  opacity: 0.3;
+  filter: blur(2px);
+  z-index: 1;
+}
+
+.startup-panel.active {
+  transform: scale(1.05);
+  opacity: 1;
+  filter: blur(0);
+  z-index: 10;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.5); /* Тень для отрыва от фона */
+}
+
+.startup-panel h2 { font-size: 1.8em; margin: 0; }
+.startup-panel.is-closed { opacity: .5; }
+
+.startup-body { font-size: 1.15em; line-height: 1.4; overflow-y: auto; scrollbar-width: none; }
+
+.startup-body.board-clamp {
+  display: -webkit-box;
+  line-clamp: 6; /* Обрезаем текст */
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: normal;
+}
+
+.startup-body::-webkit-scrollbar { display: none; }
+
+/* Состояния карточек */
+.startup-panel.hidden {
+  opacity: 0;
+  transform: scale(0.8);
+  pointer-events: none;
+}
+
+.startup-panel.adjacent {
+  opacity: 0.25; /* Прозрачность вместо блюра */
+  transform: scale(0.9);
+}
+
+.startup-panel.active {
+  opacity: 1;
+  transform: scale(1.05);
+  z-index: 10;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+}
+
+/* Обычный режим (если карточек <= 3) */
+.startup-carousel:not(.is-carousel) .startup-track {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15vw, 1fr));
+  width: 100%;
+  transform: none !important;
+  gap: 1.2vw;
+}
+
+.startup-carousel:not(.is-carousel) .startup-panel {
+  width: auto;
+  height: auto;
+  opacity: 1;
+  transform: none;
+}
+
+/* Текст */
+.startup-panel h2 { font-size: 1.8em; margin: 0; }
+.startup-panel.is-closed { opacity: .5; }
+.startup-body { font-size: 1.2em; line-height: 1.4; }
+.startup-body.board-clamp {
+  display: -webkit-box;
+  line-clamp: 6;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: normal;
+}

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useLayoutEffect } from 'react';
 import Chart from './Chart.jsx';
 import PriceChart from './PriceChart.jsx';
 import { PHASE } from './constants.js';
@@ -120,12 +120,14 @@ function Lobby({ board }) {
   );
 }
 
-function StartupPanel({ startup, index, turnNo }) {
+function StartupPanel({ startup, index, turnNo, cardState }) {
   const t = useT();
-  const body = turnNo === 1 ? startup.description : (startup.news ?? startup.description);
+  const body = turnNo === 1 ? startup.description : (startup.news ?? startup.description); 
   return (
-    <article className={`startup-panel ${startup.open ? '' : 'is-closed'}`}
-      style={{ '--accent': startupColor(index) }}>
+    <article 
+      className={`startup-panel ${startup.open ? '' : 'is-closed'} ${cardState}`}
+      style={{ '--accent': startupColor(index) }}
+    >
       <header className="startup-head">
         <h2>{startup.name}</h2>
         {startup.price != null && (
@@ -136,7 +138,7 @@ function StartupPanel({ startup, index, turnNo }) {
         )}
       </header>
       {startup.open
-        ? <p className="startup-body">{body}</p>
+        ? <p className="startup-body board-clamp">{body}</p> 
         : <p className="startup-body muted">{t('closedText')}</p>}
     </article>
   );
@@ -148,6 +150,56 @@ function TurnView({ board }) {
   const pct = left === null ? 0 : Math.min(100, (left / board.turn_seconds) * 100);
   const done = board.teams.filter((x) => x.ready).length;
   const urgent = left !== null && left <= 10;
+  const total = board.startups.length;
+  const isCarousel = total > 3; 
+
+  const [activeIdx, setActiveIdx] = useState(isCarousel ? total : 0);
+  const [transition, setTransition] = useState(true);
+
+  // Сброс позиции ДО отрисовки кадра
+  useLayoutEffect(() => {
+    if (!isCarousel) return;
+    
+    // Если доехали до конца второй копии — прыгаем в начало первой без анимации
+    if (activeIdx >= total * 2) {
+      setTransition(false);
+      setActiveIdx(total);
+    } 
+    // Как только перепрыгнули, включаем анимацию обратно
+    else if (!transition) {
+      // Небольшой таймаут все же нужен, чтобы браузер "проглотил" сброс
+      const timer = setTimeout(() => setTransition(true), 50);
+      return () => clearTimeout(timer);
+    }
+  }, [activeIdx, total, isCarousel, transition]);
+
+  // Автопрокрутка
+  useEffect(() => {
+    if (!isCarousel) return;
+    const interval = setInterval(() => {
+      setActiveIdx((prev) => prev + 1);
+    }, 8000);
+    return () => clearInterval(interval);
+  }, [isCarousel]);
+  // Бесшовный переход в начало
+  useEffect(() => {
+    if (!isCarousel) return;
+    // Если доехали до конца третьей копии — прыгаем в начало второй
+    if (activeIdx >= total * 2) {
+      setTransition(false);
+      setActiveIdx(total);
+    }
+  }, [activeIdx, total, isCarousel]);
+  // Возвращаем анимацию после прыжка
+  useEffect(() => {
+    if (!transition) {
+      const timer = setTimeout(() => setTransition(true), 50);
+      return () => clearTimeout(timer);
+    }
+  }, [transition]);
+  const displayStartups = isCarousel 
+    ? [...board.startups, ...board.startups, ...board.startups] 
+    : board.startups;
   return (
     <>
       <header className="board-top">
@@ -155,11 +207,30 @@ function TurnView({ board }) {
         <p className={`clock ${urgent ? 'urgent' : ''}`} aria-label={t('timeLeft')}>{formatClock(left)}</p>
       </header>
       <div className="timebar"><i className={urgent ? 'urgent' : ''} style={{ width: `${pct}%` }} /></div>
-      <main className="startup-row">
-        {board.startups.map((s, i) => (
-          <StartupPanel key={s.id} startup={s} index={i} turnNo={board.turn_no} />
-        ))}
-      </main>
+      <main className={`startup-carousel ${isCarousel ? 'is-carousel' : ''}`}>
+        <div 
+          className="startup-track" 
+          style={isCarousel ? { 
+            // ИСПРАВЛЕННАЯ ФОРМУЛА: -12vw (половина карточки) - (activeIdx * 26vw)
+            transform: `translateX(calc(-13vw - ${activeIdx * 28}vw))`,
+            transition: transition ? 'transform 0.6s cubic-bezier(0.25, 1, 0.5, 1)' : 'none'
+          } : {}}
+        >
+          {displayStartups.map((s, i) => {
+            let cardState = 'hidden';
+            if (isCarousel) {
+              if (i === activeIdx) cardState = 'active';
+              else if (i === activeIdx - 1 || i === activeIdx + 1) cardState = 'adjacent';
+            } else {
+              cardState = 'active';
+            }
+            return (
+              <StartupPanel key={`${s.id}-${i}`} startup={s} index={i % total} 
+                turnNo={board.turn_no} cardState={cardState} />
+            );
+          })}
+        </div>
+      </main>     
       <footer className="board-foot">
         <TeamStrip teams={board.teams} />
         <p className="foot-count">{t('teamsDone', { n: done, total: board.teams.length })}</p>

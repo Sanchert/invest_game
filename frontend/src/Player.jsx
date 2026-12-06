@@ -171,7 +171,7 @@ function GameBody({ code, token, board, me, setMe, run, refreshMe, pausedRef, bo
   ])), [board]);
   const trader = useTrader({
     me, prices, setMe, refresh: refreshMe, pausedRef,
-    send: (startupId, shares) => run(() => api.trade(code, token, startupId, shares)),
+    send: (startupId, shares) => api.trade(code, token, startupId, shares),
   });
   const shown = trader.view;
   const ctx = { code, token, board, me: shown, setMe, run, refreshMe, trader };
