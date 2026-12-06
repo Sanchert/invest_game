@@ -67,6 +67,7 @@ class BoardStartup(BaseModel):
     price: Optional[int] = None       # trading price (turn) or the newly revealed price (results)
     prev_price: Optional[int] = None  # results only: the price before the turn ended
     news: Optional[str] = None
+    news_images: List[str] = []       # base64 data URIs of news images for this turn
 
 
 class ChartSeries(BaseModel):

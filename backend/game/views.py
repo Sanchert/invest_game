@@ -84,11 +84,14 @@ def build_board(db: Session, game: Game) -> BoardOut:
     insiders_by_team = {row[0]: row[1] for row in insider_rows}
 
     news_by_startup: dict = {}
+    news_images_by_startup: dict = {}
     if phase == Phase.TURN and game.turn_no >= 2 and info:
         for n in db.execute(select(News).where(
                 News.turn == game.turn_no, News.startup_id.in_(list(info)))
                 .order_by(News.id)).scalars():
             news_by_startup.setdefault(n.startup_id, []).append(n.text)
+            if n.image:
+                news_images_by_startup.setdefault(n.startup_id, []).append(n.image)
 
     startups = []
     for sid, entry in info.items():
@@ -105,6 +108,7 @@ def build_board(db: Session, game: Game) -> BoardOut:
             id=sid, name=entry["startup"].name, description=entry["startup"].description,
             open=is_open, last_turn=last, price=price, prev_price=prev,
             news="\n".join(news_by_startup[sid]) if sid in news_by_startup else None,
+            news_images=news_images_by_startup.get(sid, []),
         ))
 
     chart = None

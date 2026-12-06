@@ -71,6 +71,15 @@ export default function ContentEditor({ onRefresh }) {
     });
   };
 
+  const handleImageChange = (index, file) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      updateArrayItem('news', index, 'image', e.target.result);
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handleSave = async () => {
     setStatus({ type: 'loading', msg: 'Сохранение...' });
     try {
@@ -192,27 +201,45 @@ export default function ContentEditor({ onRefresh }) {
         <fieldset className="content-block">
           <legend>Новости (доступны ходы 2..{maxTurn})</legend>
           {form.news.map((n, i) => (
-            <div key={i} className="editor-array-item">
-              <input
-                    type="number"
-                    min={2}
-                    max={maxTurn}
-                    value={n.turn}
-                    onChange={e => {
-                        let val = parseInt(e.target.value) || 2;
-                        if (val > maxTurn) val = maxTurn;
-                        if (val < 2) val = 2;
-                        updateArrayItem('news', i, 'turn', val);
-                    }}
-              />
-              <textarea 
-                    value={n.text} 
-                    placeholder="Текст новости" 
-                    onChange={e => updateArrayItem('news', i, 'text', e.target.value)} 
-                    rows={3}
-                    style={{ flex: 1, resize: 'vertical', minHeight: '80px', maxHeight: '250px' }}
+            <div key={i} className="content-block" style={{ border: '1px solid var(--line)', borderRadius: 'var(--radius)', padding: '12px', marginTop: '8px' }}>
+              <div className="editor-array-item">
+                <input
+                      type="number"
+                      min={2}
+                      max={maxTurn}
+                      value={n.turn}
+                      onChange={e => {
+                          let val = parseInt(e.target.value) || 2;
+                          if (val > maxTurn) val = maxTurn;
+                          if (val < 2) val = 2;
+                          updateArrayItem('news', i, 'turn', val);
+                      }}
                 />
-              <button type="button" className="btn danger small" onClick={() => removeArrayItem('news', i)}>x</button>
+                <textarea 
+                      value={n.text} 
+                      placeholder="Текст новости" 
+                      onChange={e => updateArrayItem('news', i, 'text', e.target.value)} 
+                      rows={3}
+                      style={{ flex: 1, resize: 'vertical', minHeight: '80px', maxHeight: '250px' }}
+                  />
+                <button type="button" className="btn danger small" onClick={() => removeArrayItem('news', i)}>x</button>
+              </div>
+              <div className="editor-array-item" style={{ marginTop: '6px', alignItems: 'center' }}>
+                <span style={{ fontSize: '.85rem', color: 'var(--muted)', minWidth: '3ch' }}>Фото</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={e => handleImageChange(i, e.target.files?.[0] ?? null)}
+                  style={{ fontSize: '.85rem', flex: 1 }}
+                />
+                {n.image && (
+                  <button type="button" className="btn secondary small"
+                    onClick={() => updateArrayItem('news', i, 'image', null)}
+                    style={{ width: 'auto', padding: '4px 10px', fontSize: '.8rem' }}>
+                    ✕
+                  </button>
+                )}
+              </div>
             </div>
           ))}
           <button type="button" className="btn secondary small" onClick={() => addArrayItem('news', { turn: 2, text: '' })}>+ Новость</button>

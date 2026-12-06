@@ -48,7 +48,8 @@ def import_pack(db: Session, startups: list) -> dict:
         for step, price in enumerate(s["prices"], start=1):
             db.add(StartupPrice(startup_id=startup.id, step=step, price=price))
         for n in s["news"]:
-            db.add(News(startup_id=startup.id, turn=n["turn"], text=n["text"]))
+            db.add(News(startup_id=startup.id, turn=n["turn"], text=n["text"],
+                        image=n.get("image")))
         for i in s["insiders"]:
             db.add(Insider(startup_id=startup.id, turn=i["turn"], text=i["text"]))
     db.commit()

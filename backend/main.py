@@ -160,7 +160,7 @@ def list_startups(db: Session = Depends(get_db), host: dict = Depends(require_ho
             "name": s.name,
             "description": s.description,
             "prices": [p.price for p in prices],
-            "news": [{"turn": n.turn, "text": n.text} for n in news],
+            "news": [{"turn": n.turn, "text": n.text, "image": n.image} for n in news],
             "insiders": [{"turn": i.turn, "text": i.text} for i in insiders]
         })
     return result

@@ -169,6 +169,10 @@ def validate_pack(pack) -> list:
                 if (not isinstance(item, dict) or not isinstance(item.get("text"), str)
                         or not item["text"].strip()):
                     raise ValueError(f"{where}: every {kind} item needs text")
+                # image is optional; accept data URIs or URLs
+                img = item.get("image")
+                if img is not None and not isinstance(img, str):
+                    raise ValueError(f"{where}: {kind} image must be a string or omitted")
                 turn = item.get("turn")
                 if not _whole(turn) or not first <= turn <= last_turn:
                     raise ValueError(
@@ -178,8 +182,9 @@ def validate_pack(pack) -> list:
             "name": s["name"].strip(),
             "description": s["description"].strip(),
             "prices": list(prices),
-            "news": [{"turn": n["turn"], "text": n["text"].strip()} for n in s.get("news", [])],
+            "news": [{"turn": n["turn"], "text": n["text"].strip(),
+                      "image": n.get("image")} for n in s.get("news", [])],
             "insiders": [{"turn": n["turn"], "text": n["text"].strip()}
-                         for n in s.get("insiders", [])],
+                          for n in s.get("insiders", [])],
         })
     return out

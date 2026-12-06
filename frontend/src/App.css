@@ -91,6 +91,16 @@ button, input, select, textarea { font: inherit; }
 .ticket-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .ticket-head h3 { font-size: 1.2rem; }
 .ticket-body { white-space: pre-line; }
+.news-image, .startup-news-image {
+  width: 100%;
+  max-height: 280px;
+  object-fit: cover;
+  border-radius: 10px;
+  display: block;
+}
+.startup-news-image {
+  max-height: 14vw;
+}
 .about summary { cursor: pointer; color: var(--muted); font-weight: 600; min-height: 32px; }
 .about p { padding-top: 6px; }
 .trade { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -295,6 +305,7 @@ button, input, select, textarea { font: inherit; }
 .editor-list select {  flex: 1;  padding: 8px 12px;  border-radius: var(--radius);  border: 1px solid var(--line);  background: var(--card);  color: var(--ink);  font-family: inherit;  min-height: 48px;}
 .editor-array-item {  display: flex;  gap: 8px;  align-items: flex-start;  margin-bottom: 6px;}
 .editor-array-item input[type="number"], textarea {  width: 70px;  min-height: 36px;  padding: 6px 8px;  border: 1px solid var(--line);  border-radius: 8px;}
+.editor-array-item input[type="file"] {  flex: 1;  min-height: 36px;  padding: 4px 8px;  border: 1px solid var(--line);  border-radius: 8px;  font-size: .85rem;}
 .editor-array-item input[type="text"],
 .editor-array-item input:not([type]) {  flex: 1;  min-height: 36px;  padding: 6px 8px;  border: 1px solid var(--line);  border-radius: 8px;}
 .editor-actions {  display: flex;  gap: 10px;  margin-top: 10px;}
