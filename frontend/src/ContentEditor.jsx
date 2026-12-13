@@ -128,6 +128,24 @@ export default function ContentEditor({ onRefresh }) {
 
   const maxTurn = form.prices.length - 1;
 
+  const handleShutdown = async () => {
+    if (!window.confirm("Вы уверены, что хотите ОСТАНОВИТЬ СЕРВЕР? Все игроки будут отключены.")) return;
+    
+    try {
+      await request('/system/shutdown', { method: 'POST' });
+    } catch (err) {
+      // Сервер отключится, поэтому fetch может выдать ошибку сети (это нормально)
+    }
+    
+    // Заменяем весь экран на сообщение
+    document.body.innerHTML = `
+      <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; height:100vh; font-family:sans-serif; text-align:center;">
+        <h1 style="color:#16264A;">Сервер успешно остановлен</h1>
+        <p style="color:#5B6785;">Вы можете закрыть эту вкладку. Окно консоли на ПК тоже можно закрыть.</p>
+      </div>
+    `;
+  };
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <ActiveGames onRefresh={fetchStartups} />
@@ -259,6 +277,16 @@ export default function ContentEditor({ onRefresh }) {
               Удалить
             </button>
           )}
+        </div>
+        {/* НОВАЯ КНОПКА ОСТАНОВКИ СЕРВЕРА */}
+        <div style={{ marginTop: '30px', paddingTop: '20px', borderTop: '1px solid var(--line)' }}>
+          <button 
+            className="btn danger" 
+            onClick={handleShutdown}
+            style={{ width: '100%', opacity: 0.8 }}
+          >
+            Остановить сервер и выйти
+          </button>
         </div>
       </div>
     </div>

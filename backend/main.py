@@ -2,6 +2,7 @@ import asyncio
 import logging
 import os
 import secrets
+import signal
 import time
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
@@ -37,12 +38,16 @@ PUBLIC_URL = public_url(os.environ)
 CONTENT_DIR = Path(__file__).parent / "content"
 
 async def timer_loop() -> None:
-    while True:
-        try:
-            await asyncio.to_thread(game_engine.tick_all)
-        except Exception:
-            log.exception("timer loop error")
-        await asyncio.sleep(1)
+    try:
+        while True:
+                try:
+                    await asyncio.to_thread(game_engine.tick_all)
+                except Exception:
+                    log.exception("timer loop error")
+                await asyncio.sleep(1)
+    except asyncio.CancelledError:
+        print("Таймер игры корректно остановлен.")
+        raise
 
 
 @asynccontextmanager
@@ -130,6 +135,24 @@ def _rate_limit_auth(ip: str, limit: int = 30, window: int = 60) -> None:
 @app.get("/api/health")
 def health():
     return {"status": "ok"}
+
+
+@app.post("/api/system/shutdown")
+async def shutdown_server(host: dict = Depends(require_host)):
+    async def _shutdown():
+        # Ждем 0.5 сек, чтобы HTTP-ответ успел дойти до браузера
+        await asyncio.sleep(0.5)
+        log.info("Получен запрос на остановку сервера. Завершаем работу...")
+        try:
+            # На Windows это работает, если процесс в той же консоли
+            os.kill(os.getpid(), signal.SIGINT) 
+        except Exception as e:
+            log.error(f"Не удалось послать SIGINT: {e}. Жесткое завершение.")
+            os._exit(0) # Запасной вариант
+
+    # Запускаем остановку в фоне
+    asyncio.create_task(_shutdown())
+    return {"status": "shutting_down"}
 
 
 @app.get("/api/auth/me")

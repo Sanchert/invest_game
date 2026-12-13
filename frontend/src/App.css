@@ -164,20 +164,22 @@ button, input, select, textarea { font: inherit; }
   display: none;
 }
 
-.startup-panel { 
-  background: var(--ink-2); 
-  border-top: .7vw solid var(--accent); 
-  border-radius: 1vw; 
-  padding: 1.4vw; 
-  display: flex; 
-  flex-direction: column; 
-  gap: .8em; 
+.startup-panel {
+  box-sizing: border-box; 
+  background: var(--ink-2);
+  border-top: .7vw solid var(--accent);
+  border-radius: 1vw;
+  padding: 1.5vw; 
+  display: flex;
+  flex-direction: column;
+  gap: .8em;
   
-  /* Ключевые изменения для карточки в ленте: */
-  flex: 0 0 24vw; /* Фиксированная ширина карточки (четверть экрана) */
-  scroll-snap-align: start;
-  max-height: 65vh; /* Ограничиваем высоту, чтобы карточка не улетала вниз */
-  overflow: hidden; /* Скрываем то, что не влезло */
+  flex: 0 0 26vw; /* Чуть шире */
+  height: 60vh;
+  max-height: 60vh;
+  
+  transition: opacity 0.6s ease, transform 0.6s ease;
+  transform-origin: center center;
 }
 
 .startup-panel h2 { font-size: 1.5em; margin: 0; }
@@ -189,16 +191,6 @@ button, input, select, textarea { font: inherit; }
   white-space: pre-line; 
 }
 
-/* НОВЫЙ КЛАСС: Обрезка длинного текста только на табло */
-.startup-body.board-clamp {
-  display: -webkit-box;
-  line-clamp: 7; /* Максимум 7 строк */
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  /* white-space: pre-line тут может конфликтовать с обрезкой, поэтому: */
-  white-space: normal; 
-}
 
 .board-foot { display: flex; justify-content: space-between; align-items: center; gap: 2vw; flex-wrap: wrap; }
 .foot-count { font-weight: 700; font-size: 1.2em; }
@@ -557,8 +549,8 @@ button:active:not(:disabled),
   gap: .8em;
   
   flex: 0 0 26vw; /* Чуть шире */
-  height: 100%;    /* Карточка растягивается на всю высоту карусели */
-  max-height: 60vh; /* Но не выше 60% экрана */
+  height: 60vh;
+  max-height: 60vh;
   
   transition: opacity 0.6s ease, transform 0.6s ease;
   transform-origin: center center;
@@ -605,17 +597,19 @@ button:active:not(:disabled),
 .startup-panel h2 { font-size: 1.8em; margin: 0; }
 .startup-panel.is-closed { opacity: .5; }
 
-.startup-body { font-size: 1.15em; line-height: 1.4; overflow-y: auto; scrollbar-width: none; }
-
-.startup-body.board-clamp {
-  display: -webkit-box;
-  line-clamp: 6; /* Обрезаем текст */
-  -webkit-box-orient: vertical;
+.startup-carousel .startup-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
   overflow: hidden;
-  white-space: normal;
+  touch-action: none;
+  white-space: pre-line;
+  scrollbar-width: none;
+  font-size: 1.15em;
+  line-height: 1.4;
 }
 
-.startup-body::-webkit-scrollbar { display: none; }
+.startup-carousel .startup-body::-webkit-scrollbar { display: none; }
 
 /* Состояния карточек */
 .startup-panel.hidden {
@@ -655,11 +649,4 @@ button:active:not(:disabled),
 /* Текст */
 .startup-panel h2 { font-size: 1.8em; margin: 0; }
 .startup-panel.is-closed { opacity: .5; }
-.startup-body { font-size: 1.2em; line-height: 1.4; }
-.startup-body.board-clamp {
-  display: -webkit-box;
-  line-clamp: 6;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  white-space: normal;
-}
+.startup-carousel .startup-body { font-size: 1.2em; line-height: 1.4; }

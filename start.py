@@ -252,10 +252,17 @@ def main(argv: Optional[List[str]] = None) -> int:
         if not args.no_open:
             webbrowser.open(f"{local_url}/#host_token={host_token}")
 
-        # Ждем завершения процесса (Ctrl+C)
+        # Ждем завершения процесса (Ctrl+C или запрос из веб-интерфейса)
         process.wait()
+        
+        # --- ДОБАВЛЕННЫЙ БЛОК ---
+        # Если процесс завершился сам (через API), а не по Ctrl+C
+        if process.returncode == 0:
+            print("\nСервер остановлен через веб-интерфейс.")
+        # ------------------------
+
     except KeyboardInterrupt:
-        print("\nОстановка игры...")
+        print("\nОстановка игры (Ctrl+C)...")
         process.terminate()
         try:
             process.wait(timeout=5)

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useLayoutEffect } from 'react';
+import { useState, useEffect, useCallback, useLayoutEffect, useRef } from 'react';
 import Chart from './Chart.jsx';
 import PriceChart from './PriceChart.jsx';
 import { PHASE } from './constants.js';
@@ -62,7 +62,9 @@ export default function Board({ code }) {
       <LeaveBoard phase={board.phase} />
       {error && <div className="banner" role="status">{t('connectionLost')}</div>}
       {board.phase === PHASE.LOBBY && <Lobby board={board} />}
-      {board.phase === PHASE.TURN && <TurnView board={board} />}
+      {board.phase === PHASE.TURN && (
+        <TurnView key={`${board.turn_no}-${board.startups.length}`} board={board} />
+      )}
       {board.phase === PHASE.RESULTS && <ResultsView board={board} />}
       {board.phase === PHASE.FINISHED && <FinalView board={board} />}
     </div>
@@ -120,11 +122,96 @@ function Lobby({ board }) {
   );
 }
 
-function StartupPanel({ startup, index, turnNo, cardState }) {
+const FIRST_HOLD_MS = 8000;
+const PAGE_HOLD_MS = 5000;
+const PAGE_SCROLL_MS = 1000;
+const SLIDE_MS = 600;
+
+function pageCount(el) {
+  const view = el.clientHeight;
+  const full = el.scrollHeight;
+  if (view <= 0 || full - view <= 1) return 1;
+  return Math.ceil(full / view);
+}
+
+function StartupPanel({ startup, index, turnNo, cardState, reading, onDone }) {
   const t = useT();
-  const body = turnNo === 1 ? startup.description : (startup.news ?? startup.description); 
+  const bodyRef = useRef(null);
+  const onDoneRef = useRef(onDone);
+  const body = turnNo === 1 ? startup.description : (startup.news ?? startup.description);
+  const text = startup.open ? body : t('closedText');
+
+  useLayoutEffect(() => {
+    if (bodyRef.current) bodyRef.current.scrollTop = 0;
+  }, [cardState, text]);
+
+  useEffect(() => {
+    onDoneRef.current = onDone;
+  });
+
+  useEffect(() => {
+    if (!reading) return undefined;
+    const el = bodyRef.current;
+    if (!el) return undefined;
+    let cancelled = false;
+    const timeouts = new Set();
+    let raf = 0;
+    const sleep = (ms) => new Promise((resolve) => {
+      const id = setTimeout(() => {
+        timeouts.delete(id);
+        resolve();
+      }, ms);
+      timeouts.add(id);
+    });
+    const nextFrame = () => new Promise((resolve) => {
+      raf = requestAnimationFrame(resolve);
+    });
+    const animateScroll = (to, ms) => new Promise((resolve) => {
+      const from = el.scrollTop;
+      const start = performance.now();
+      const step = (now) => {
+        if (cancelled) {
+          resolve();
+          return;
+        }
+        const t = Math.min(1, (now - start) / ms);
+        el.scrollTop = from + (to - from) * t;
+        if (t < 1) raf = requestAnimationFrame(step);
+        else resolve();
+      };
+      raf = requestAnimationFrame(step);
+    });
+
+    (async () => {
+      el.scrollTop = 0;
+      await nextFrame();
+      await nextFrame();
+      if (cancelled) return;
+      const pages = pageCount(el);
+      await sleep(FIRST_HOLD_MS);
+      if (cancelled) return;
+      if (pages > 1) {
+        const maxScroll = el.scrollHeight - el.clientHeight;
+        const view = el.clientHeight;
+        for (let page = 1; page < pages; page += 1) {
+          await animateScroll(Math.min(page * view, maxScroll), PAGE_SCROLL_MS);
+          if (cancelled) return;
+          await sleep(PAGE_HOLD_MS);
+          if (cancelled) return;
+        }
+      }
+      onDoneRef.current?.();
+    })();
+
+    return () => {
+      cancelled = true;
+      timeouts.forEach((id) => clearTimeout(id));
+      cancelAnimationFrame(raf);
+    };
+  }, [reading, text]);
+
   return (
-    <article 
+    <article
       className={`startup-panel ${startup.open ? '' : 'is-closed'} ${cardState}`}
       style={{ '--accent': startupColor(index) }}
     >
@@ -137,9 +224,7 @@ function StartupPanel({ startup, index, turnNo, cardState }) {
           </p>
         )}
       </header>
-      {startup.open
-        ? <p className="startup-body board-clamp">{body}</p> 
-        : <p className="startup-body muted">{t('closedText')}</p>}
+      <p ref={bodyRef} className={`startup-body ${startup.open ? '' : 'muted'}`}>{text}</p>
     </article>
   );
 }
@@ -151,54 +236,58 @@ function TurnView({ board }) {
   const done = board.teams.filter((x) => x.ready).length;
   const urgent = left !== null && left <= 10;
   const total = board.startups.length;
-  const isCarousel = total > 3; 
+  const loop = total >= 2;
+  const trackRef = useRef(null);
 
-  const [activeIdx, setActiveIdx] = useState(isCarousel ? total : 0);
+  const [activeIdx, setActiveIdx] = useState(loop ? total : 0);
   const [transition, setTransition] = useState(true);
+  const [phase, setPhase] = useState('read');
 
-  // Сброс позиции ДО отрисовки кадра
-  useLayoutEffect(() => {
-    if (!isCarousel) return;
-    
-    // Если доехали до конца второй копии — прыгаем в начало первой без анимации
-    if (activeIdx >= total * 2) {
-      setTransition(false);
-      setActiveIdx(total);
-    } 
-    // Как только перепрыгнули, включаем анимацию обратно
-    else if (!transition) {
-      // Небольшой таймаут все же нужен, чтобы браузер "проглотил" сброс
-      const timer = setTimeout(() => setTransition(true), 50);
-      return () => clearTimeout(timer);
-    }
-  }, [activeIdx, total, isCarousel, transition]);
+  const advance = useCallback(() => {
+    if (total < 2) return;
+    setPhase('slide');
+    setTransition(true);
+    setActiveIdx((i) => i + 1);
+  }, [total]);
 
-  // Автопрокрутка
   useEffect(() => {
-    if (!isCarousel) return;
-    const interval = setInterval(() => {
-      setActiveIdx((prev) => prev + 1);
-    }, 8000);
-    return () => clearInterval(interval);
-  }, [isCarousel]);
-  // Бесшовный переход в начало
+    if (phase !== 'slide' || total < 2) return undefined;
+    const track = trackRef.current;
+    let doneSliding = false;
+    const finish = () => {
+      if (doneSliding) return;
+      doneSliding = true;
+      if (activeIdx >= total * 2) {
+        setTransition(false);
+        setActiveIdx(total);
+        setPhase('snap');
+      } else {
+        setPhase('read');
+      }
+    };
+    const onEnd = (event) => {
+      if (event.target === track && event.propertyName === 'transform') finish();
+    };
+    track?.addEventListener('transitionend', onEnd);
+    const backup = setTimeout(finish, SLIDE_MS + 80);
+    return () => {
+      doneSliding = true;
+      track?.removeEventListener('transitionend', onEnd);
+      clearTimeout(backup);
+    };
+  }, [phase, activeIdx, total]);
+
   useEffect(() => {
-    if (!isCarousel) return;
-    // Если доехали до конца третьей копии — прыгаем в начало второй
-    if (activeIdx >= total * 2) {
-      setTransition(false);
-      setActiveIdx(total);
-    }
-  }, [activeIdx, total, isCarousel]);
-  // Возвращаем анимацию после прыжка
-  useEffect(() => {
-    if (!transition) {
-      const timer = setTimeout(() => setTransition(true), 50);
-      return () => clearTimeout(timer);
-    }
-  }, [transition]);
-  const displayStartups = isCarousel 
-    ? [...board.startups, ...board.startups, ...board.startups] 
+    if (phase !== 'snap') return undefined;
+    const id = setTimeout(() => {
+      setTransition(true);
+      setPhase('read');
+    }, 50);
+    return () => clearTimeout(id);
+  }, [phase]);
+
+  const displayStartups = loop
+    ? [...board.startups, ...board.startups, ...board.startups]
     : board.startups;
   return (
     <>
@@ -207,30 +296,36 @@ function TurnView({ board }) {
         <p className={`clock ${urgent ? 'urgent' : ''}`} aria-label={t('timeLeft')}>{formatClock(left)}</p>
       </header>
       <div className="timebar"><i className={urgent ? 'urgent' : ''} style={{ width: `${pct}%` }} /></div>
-      <main className={`startup-carousel ${isCarousel ? 'is-carousel' : ''}`}>
-        <div 
-          className="startup-track" 
-          style={isCarousel ? { 
-            // ИСПРАВЛЕННАЯ ФОРМУЛА: -12vw (половина карточки) - (activeIdx * 26vw)
-            transform: `translateX(calc(-13vw - ${activeIdx * 28}vw))`,
-            transition: transition ? 'transform 0.6s cubic-bezier(0.25, 1, 0.5, 1)' : 'none'
-          } : {}}
+      <main className="startup-carousel is-carousel">
+        <div
+          ref={trackRef}
+          className="startup-track"
+          style={{
+            transform: `translateX(calc(-19vw - ${activeIdx * 40}vw))`,
+            transition: transition ? 'transform 0.6s cubic-bezier(0.25, 1, 0.5, 1)' : 'none',
+          }}
         >
           {displayStartups.map((s, i) => {
-            let cardState = 'hidden';
-            if (isCarousel) {
+            let cardState = 'active';
+            if (loop) {
               if (i === activeIdx) cardState = 'active';
               else if (i === activeIdx - 1 || i === activeIdx + 1) cardState = 'adjacent';
-            } else {
-              cardState = 'active';
+              else cardState = 'hidden';
             }
             return (
-              <StartupPanel key={`${s.id}-${i}`} startup={s} index={i % total} 
-                turnNo={board.turn_no} cardState={cardState} />
+              <StartupPanel
+                key={`${s.id}-${i}`}
+                startup={s}
+                index={i % total}
+                turnNo={board.turn_no}
+                cardState={cardState}
+                reading={!loop || (phase === 'read' && i === activeIdx)}
+                onDone={loop ? advance : undefined}
+              />
             );
           })}
         </div>
-      </main>     
+      </main>
       <footer className="board-foot">
         <TeamStrip teams={board.teams} />
         <p className="foot-count">{t('teamsDone', { n: done, total: board.teams.length })}</p>
