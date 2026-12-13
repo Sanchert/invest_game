@@ -93,30 +93,34 @@ function Lobby({ board }) {
   const counting = board.countdown_ends_at && left !== null;
   let status = t('waitingReady');
   if (board.teams.length < board.min_teams) status = t('needTeams', { n: board.min_teams });
+
   return (
     <main className="lobby">
-      <div className="lobby-main">
-        <div className="join-row">
-          <figure className="qr-figure">
-            <figcaption className="qr-caption">{t('scanToJoin')}</figcaption>
-            <div className="qr-tile">
-              <QrCode text={playerUrl(base, board.room_code)} label={t('scanToJoin')} />
-            </div>
-          </figure>
-          <div className="join-text">
-            <p className="lobby-join">{t('orOpen', { address: displayAddress(base) })}</p>
-            {/* <p className="lobby-join">{t('roomCode')}</p> */}
-            <p className="room-code">{board.room_code}</p>
-          </div>
-        </div>
-        {isLocalOnly(base) && <p className="banner" role="status">{t('localOnlyHint')}</p>}
-        <p className="lobby-status">{counting ? t('startingIn', { n: left }) : status}</p>
+      {/* СТРОКА 1: Заголовки */}
+      <div className="qr-caption">{t('scanToJoin')}</div>
+      <div className="lobby-join">{t('orOpen')}</div>
+      <h2 className="lobby-teams-header">{t('teamsJoined')}</h2>
+
+      {/* СТРОКА 2: Контент */}
+      <div className="qr-tile">
+        <QrCode text={playerUrl(base, board.room_code)} label={t('scanToJoin')} />
       </div>
-      <div className="lobby-teams">
-        <h2>{t('teamsJoined')}</h2>
+
+      <div className="room-code-container">
+        <p className="address-text">{t('address', { address: displayAddress(base)})}</p>
+        <p className="room-code">{board.room_code}</p>
+      </div>
+
+      <div className="lobby-teams-content">
         {board.teams.length === 0
           ? <p className="muted">{t('noTeamsYet')}</p>
           : <TeamStrip teams={board.teams} />}
+      </div>
+
+      {/* СТРОКА 3: Статус */}
+      <div className="lobby-status-area">
+        {isLocalOnly(base) && <p className="banner" role="status">{t('localOnlyHint')}</p>}
+        <p className="lobby-status">{counting ? t('startingIn', { n: left }) : status}</p>
       </div>
     </main>
   );
@@ -126,6 +130,10 @@ const FIRST_HOLD_MS = 8000;
 const PAGE_HOLD_MS = 5000;
 const PAGE_SCROLL_MS = 1000;
 const SLIDE_MS = 600;
+// Сколько миллисекунд давать на одно слово (400мс = комфортный темп для презентации)
+const MS_PER_WORD = 400; 
+// Базовое время на осмотр заголовка и цены (перед началом чтения)
+const BASE_HOLD_MS = 2000;
 
 function pageCount(el) {
   const view = el.clientHeight;
@@ -187,20 +195,29 @@ function StartupPanel({ startup, index, turnNo, cardState, reading, onDone }) {
       await nextFrame();
       await nextFrame();
       if (cancelled) return;
+
       const pages = pageCount(el);
-      await sleep(FIRST_HOLD_MS);
+
+      const wordCount = text ? text.trim().split(/\s+/).length : 0;
+      const wordsPerPage = Math.ceil(wordCount / pages);
+
+      const dynamicHoldTime = BASE_HOLD_MS + (wordsPerPage * MS_PER_WORD);
+      await sleep(dynamicHoldTime);
       if (cancelled) return;
       if (pages > 1) {
         const maxScroll = el.scrollHeight - el.clientHeight;
         const view = el.clientHeight;
+        const overlap = 0.85;
+        
         for (let page = 1; page < pages; page += 1) {
-          await animateScroll(Math.min(page * view, maxScroll), PAGE_SCROLL_MS);
+          await animateScroll(Math.min(page * (view * overlap), maxScroll), PAGE_SCROLL_MS);
           if (cancelled) return;
-          await sleep(PAGE_HOLD_MS);
+          await sleep(dynamicHoldTime); 
           if (cancelled) return;
         }
       }
-      onDoneRef.current?.();
+      await sleep(1000); 
+      if (!cancelled) onDoneRef.current?.();
     })();
 
     return () => {
@@ -292,7 +309,10 @@ function TurnView({ board }) {
   return (
     <>
       <header className="board-top">
-        <p className="turn-label">{t('turnOf', { n: board.turn_no, total: board.turns_total })}</p>
+        <div className="board-top-left">
+          <p className="turn-label">{t('turnOf', { n: board.turn_no, total: board.turns_total })}</p>
+          <p className="foot-count">· {t('teamsDone', { n: done, total: board.teams.length })}</p>
+        </div>
         <p className={`clock ${urgent ? 'urgent' : ''}`} aria-label={t('timeLeft')}>{formatClock(left)}</p>
       </header>
       <div className="timebar"><i className={urgent ? 'urgent' : ''} style={{ width: `${pct}%` }} /></div>
@@ -300,9 +320,9 @@ function TurnView({ board }) {
         <div
           ref={trackRef}
           className="startup-track"
-          style={{
-            transform: `translateX(calc(-19vw - ${activeIdx * 40}vw))`,
-            transition: transition ? 'transform 0.6s cubic-bezier(0.25, 1, 0.5, 1)' : 'none',
+          style={{ 
+            '--active-idx': activeIdx,
+            transition: transition ? 'transform 1.2s cubic-bezier(0.25, 1, 0.5, 1)' : 'none'
           }}
         >
           {displayStartups.map((s, i) => {
@@ -326,10 +346,6 @@ function TurnView({ board }) {
           })}
         </div>
       </main>
-      <footer className="board-foot">
-        <TeamStrip teams={board.teams} />
-        <p className="foot-count">{t('teamsDone', { n: done, total: board.teams.length })}</p>
-      </footer>
     </>
   );
 }
@@ -399,22 +415,20 @@ function FinalView({ board }) {
               price_turns={board.chart.price_turns} />
           </section>
         )}
-      </main>
-      <section className="final-prices">
-        <h2>{t('finalPrices')}</h2>
-        <PriceList startups={board.startups} variant="strip" />
-      </section>
-      <section className="final-insiders">
-        <h2>{t('insidersBought')}</h2>
-        <div className="insiders-grid">
-          {sortedByRank(board.teams).map((team) => (
-            <div key={team.id} className="insider-row">
-              <span className="insider-name">{team.name}</span>
-              <span className="insider-count tnum">{team.insiders_count}</span>
+        {board.chart && board.chart.price_turns && (
+          <section className="final-insiders">
+            <h2>{t('insidersBought')}</h2>
+            <div className="insiders-grid">
+              {sortedByRank(board.teams).map((team) => (
+                <div key={team.id} className="insider-row">
+                  <span className="insider-name">{team.name}</span>
+                  <span className="insider-count tnum">{team.insiders_count}</span>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-      </section>
+          </section>
+        )}
+      </main>
     </>
   );
 }

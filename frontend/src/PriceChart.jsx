@@ -41,65 +41,89 @@ export default function PriceChart({ startups, price_turns, highlight }) {
   const barY = (v) => y(v);
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="price-chart" role="img"
-      aria-label={t('priceChartTitle')}>
-      {/* Y axis grid + ticks */}
-      {(() => {
-        const nTicks = Math.min(6, Math.max(3, Math.ceil(nTurns / 2)));
-        const step = Math.max(1, Math.ceil((maxPrice - minPrice) / nTicks / 10) * 10);
-        const ticks = [];
-        for (let v = Math.ceil(minPrice / step) * step; v <= maxPrice; v += step) {
-          ticks.push(v);
-        }
-        return ticks.map((v) => (
-          <g key={v}>
-            <line x1={pad.left} x2={W - pad.right} y1={barY(v)} y2={barY(v)}
-              className="chart-grid" />
-            <text x={pad.left - 8} y={barY(v) + 5} textAnchor="end"
-              className="chart-tick" fontSize="14">{v}</text>
-          </g>
-        ));
-      })()}
+    <div className="price-chart-wrapper">
+      {/* ЛЕГЕНДА */}
+      <div className="chart-legend">
+        {startups.map((s, si) => {
+          const strong = !highlight || highlight === s.id;
+          const color = STARTUP_COLORS[si % STARTUP_COLORS.length];
+          
+          return (
+            <div 
+              key={s.id || si} 
+              className="legend-item"
+              style={{ opacity: strong ? 1 : 0.25 }}
+            >
+              <span 
+                className="legend-color" 
+                style={{ backgroundColor: color }} 
+              />
+              <span className="legend-name">{s.name}</span>
+            </div>
+          );
+        })}
+      </div>
 
-      {/* X axis label */}
-      <text x={(pad.left + W - pad.right) / 2} y={H} textAnchor="middle"
-        className="chart-tick">{t('turnAxis')}</text>
+      {/* САМ ГРАФИК */}
+      <svg viewBox={`0 0 ${W} ${H}`} className="price-chart" role="img"
+        aria-label={t('priceChartTitle')}>
+        {/* Y axis grid + ticks */}
+        {(() => {
+          const nTicks = Math.min(6, Math.max(3, Math.ceil(nTurns / 2)));
+          const step = Math.max(1, Math.ceil((maxPrice - minPrice) / nTicks / 10) * 10);
+          const ticks = [];
+          for (let v = Math.ceil(minPrice / step) * step; v <= maxPrice; v += step) {
+            ticks.push(v);
+          }
+          return ticks.map((v) => (
+            <g key={v}>
+              <line x1={pad.left} x2={W - pad.right} y1={barY(v)} y2={barY(v)}
+                className="chart-grid" />
+              <text x={pad.left - 8} y={barY(v) + 5} textAnchor="end"
+                className="chart-tick" fontSize="14">{v}</text>
+            </g>
+          ));
+        })()}
 
-      {/* Bars */}
-      {turns.map((turn, ti) => {
-        const cx = pad.left + ti * colWidth + colWidth / 2;
-        return (
-          <g key={ti}>
-            {/* Turn label */}
-            <text x={cx} y={H - 10} textAnchor="middle" className="chart-tick"
-              fontSize="14">{turn.turn}</text>
-            {/* Bars for this turn */}
-            {startups.map((s, si) => {
-              const price = turn.prices[si];
-              if (price == null) return null;
-              const strong = !highlight || highlight === s.id;
-              const color = STARTUP_COLORS[si % STARTUP_COLORS.length];
-              const bx = pad.left + ti * colWidth + offsetX + si * (barWidth + barGap);
-              const by = barY(price);
-              const bh = barY(minPrice) - by;
-              return (
-                <g key={si} opacity={strong ? 1 : 0.25}>
-                  <rect x={bx} y={by} width={barWidth} height={Math.max(0, bh)}
-                    fill={color} rx="2" />
-                  {strong && bh > 18 && (
-                    <text x={bx + barWidth / 2} y={by + 13} textAnchor="middle"
-                      fill="#fff" fontSize="14" fontWeight="700"
-                      style={{ textShadow: '0 1px 2px rgba(0,0,0,0.5)' }}>
-                      {price}
-                    </text>
-                  )}
-                </g>
-              );
-            })}
-          </g>
-        );
-      })}
+        {/* X axis label */}
+        <text x={(pad.left + W - pad.right) / 2} y={H} textAnchor="middle"
+          className="chart-tick">{t('turnAxis')}</text>
 
-    </svg>
+        {/* Bars */}
+        {turns.map((turn, ti) => {
+          const cx = pad.left + ti * colWidth + colWidth / 2;
+          return (
+            <g key={ti}>
+              {/* Turn label */}
+              <text x={cx} y={H - 10} textAnchor="middle" className="chart-tick"
+                fontSize="14">{turn.turn}</text>
+              {/* Bars for this turn */}
+              {startups.map((s, si) => {
+                const price = turn.prices[si];
+                if (price == null) return null;
+                const strong = !highlight || highlight === s.id;
+                const color = STARTUP_COLORS[si % STARTUP_COLORS.length];
+                const bx = pad.left + ti * colWidth + offsetX + si * (barWidth + barGap);
+                const by = barY(price);
+                const bh = barY(minPrice) - by;
+                return (
+                  <g key={si} opacity={strong ? 1 : 0.25}>
+                    <rect x={bx} y={by} width={barWidth} height={Math.max(0, bh)}
+                      fill={color} rx="2" />
+                    {strong && bh > 18 && (
+                      <text x={bx + barWidth / 2} y={by + 13} textAnchor="middle"
+                        fill="#fff" fontSize="14" fontWeight="700"
+                        style={{ textShadow: '0 1px 2px rgba(0,0,0,0.5)' }}>
+                        {price}
+                      </text>
+                    )}
+                  </g>
+                );
+              })}
+            </g>
+          );
+        })}
+      </svg>
+    </div>
   );
 }
