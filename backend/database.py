@@ -1,15 +1,20 @@
 import os
-
+import sys
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 from pathlib import Path
 
-# Определяем путь к базе данных (рядом с папкой backend)
-DB_APTH = Path(__file__).parent.parent/"game.db"
+# Определяем, где сохранять базу данных
+if getattr(sys, 'frozen', False):
+    # Если это EXE, сохраняем рядом с exe-файлом
+    DB_PATH = Path(sys.executable).parent / "game.db"
+else:
+    # Если запуск из исходников, сохраняем в корне проекта
+    DB_PATH = Path(__file__).parent.parent / "game.db"
 
 # Используем SQLite. check_same_thread=False нужен для работы с FastAPI (многопоточность)
 engine = create_engine(
-    f"sqlite:///{DB_APTH}",
+    f"sqlite:///{DB_PATH}",
     connect_args={"check_same_thread": False},
     pool_pre_ping=True
 )

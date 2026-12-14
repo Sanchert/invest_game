@@ -3,6 +3,7 @@ import logging
 import os
 import secrets
 import signal
+import sys
 import time
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
@@ -35,7 +36,12 @@ log = logging.getLogger("invest")
 ADMIN_KEY = os.environ.get("ADMIN_KEY", "")
 HOST_TOKEN = os.environ.get("HOST_TOKEN", "")
 PUBLIC_URL = public_url(os.environ)
-CONTENT_DIR = Path(__file__).parent / "content"
+if getattr(sys, 'frozen', False):
+    # Если это EXE, ищем контент во временной папке PyInstaller
+    CONTENT_DIR = Path(sys._MEIPASS) / "backend" / "content"
+else:
+    # Если запуск из исходников
+    CONTENT_DIR = Path(__file__).parent / "content"
 
 async def timer_loop() -> None:
     try:
@@ -53,6 +59,7 @@ async def timer_loop() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(db_engine)
+    log.info(f"Загрузка контента из: {CONTENT_DIR}")
     game_engine.seed_from_dir(CONTENT_DIR)
     broadcaster.set_loop(asyncio.get_running_loop()) # <--- ДОБАВИТЬ
     task = asyncio.create_task(timer_loop())
@@ -364,8 +371,12 @@ def import_content(
 
 
 # --- Отдача фронтенда (React) ---
-# Путь к папке dist (на два уровня выше backend)
-FRONTEND_DIR = Path(__file__).parent.parent / "frontend" / "dist"
+if getattr(sys, 'frozen', False):
+    # Если это EXE, фронтенд лежит во временной папке PyInstaller
+    FRONTEND_DIR = Path(sys._MEIPASS) / "frontend" / "dist"
+else:
+    # Если запуск из исходников
+    FRONTEND_DIR = Path(__file__).parent.parent / "frontend" / "dist"
 
 if FRONTEND_DIR.exists():
     app.mount("/assets", StaticFiles(directory=FRONTEND_DIR / "assets"), name="assets")

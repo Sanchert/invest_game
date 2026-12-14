@@ -129,7 +129,7 @@ function Lobby({ board }) {
 const FIRST_HOLD_MS = 8000;
 const PAGE_HOLD_MS = 5000;
 const PAGE_SCROLL_MS = 1000;
-const SLIDE_MS = 600;
+const SLIDE_MS = 1200;
 // Сколько миллисекунд давать на одно слово (400мс = комфортный темп для презентации)
 const MS_PER_WORD = 400; 
 // Базовое время на осмотр заголовка и цены (перед началом чтения)
@@ -195,27 +195,40 @@ function StartupPanel({ startup, index, turnNo, cardState, reading, onDone }) {
       await nextFrame();
       await nextFrame();
       if (cancelled) return;
-
+      
       const pages = pageCount(el);
-
+      
+      // Считаем слова и делим их на количество страниц
       const wordCount = text ? text.trim().split(/\s+/).length : 0;
       const wordsPerPage = Math.ceil(wordCount / pages);
-
+      
+      // Динамическое время: базовое + время на слова
       const dynamicHoldTime = BASE_HOLD_MS + (wordsPerPage * MS_PER_WORD);
-      await sleep(dynamicHoldTime);
+      
+      // Берем максимум: либо ваш минимум (8 сек), либо время на чтение
+      const firstHold = Math.max(FIRST_HOLD_MS, dynamicHoldTime);
+      const nextHold = Math.max(PAGE_HOLD_MS, dynamicHoldTime);
+      
+      await sleep(firstHold);
       if (cancelled) return;
+
       if (pages > 1) {
         const maxScroll = el.scrollHeight - el.clientHeight;
         const view = el.clientHeight;
-        const overlap = 0.85;
+        const overlap = 0.85; 
         
         for (let page = 1; page < pages; page += 1) {
+          // Используем вашу константу PAGE_SCROLL_MS
           await animateScroll(Math.min(page * (view * overlap), maxScroll), PAGE_SCROLL_MS);
           if (cancelled) return;
-          await sleep(dynamicHoldTime); 
+          
+          // Ждем следующее время
+          await sleep(nextHold); 
           if (cancelled) return;
         }
       }
+      
+      // Пауза перед переключением на следующую карточку (можно оставить 1 секунду или использовать константу)
       await sleep(1000); 
       if (!cancelled) onDoneRef.current?.();
     })();
@@ -271,22 +284,25 @@ function TurnView({ board }) {
     if (phase !== 'slide' || total < 2) return undefined;
     const track = trackRef.current;
     let doneSliding = false;
+
     const finish = () => {
       if (doneSliding) return;
       doneSliding = true;
       if (activeIdx >= total * 2) {
         setTransition(false);
-        setActiveIdx(total);
         setPhase('snap');
       } else {
         setPhase('read');
       }
     };
+
     const onEnd = (event) => {
       if (event.target === track && event.propertyName === 'transform') finish();
     };
+
     track?.addEventListener('transitionend', onEnd);
     const backup = setTimeout(finish, SLIDE_MS + 80);
+
     return () => {
       doneSliding = true;
       track?.removeEventListener('transitionend', onEnd);
@@ -294,18 +310,31 @@ function TurnView({ board }) {
     };
   }, [phase, activeIdx, total]);
 
+  // ИСПРАВЛЕНИЕ МИГАНИЯ И СКАЧКОВ
   useEffect(() => {
     if (phase !== 'snap') return undefined;
-    const id = setTimeout(() => {
-      setTransition(true);
-      setPhase('read');
-    }, 50);
-    return () => clearTimeout(id);
-  }, [phase]);
+
+    // Шаг 1: Ждем кадр, когда браузер применит transition: none
+    const frame1 = requestAnimationFrame(() => {
+      // Шаг 2: Мгновенно телепортируем (React обновит только классы, а не DOM)
+      setActiveIdx(total);
+
+      // Шаг 3: Ждем еще один кадр, чтобы телепорт отрисовался, и включаем transition обратно
+      const frame2 = requestAnimationFrame(() => {
+        setTransition(true);
+        setPhase('read');
+      });
+      
+      return () => cancelAnimationFrame(frame2);
+    });
+
+    return () => cancelAnimationFrame(frame1);
+  }, [phase, total]);
 
   const displayStartups = loop
     ? [...board.startups, ...board.startups, ...board.startups]
     : board.startups;
+
   return (
     <>
       <header className="board-top">
@@ -316,13 +345,15 @@ function TurnView({ board }) {
         <p className={`clock ${urgent ? 'urgent' : ''}`} aria-label={t('timeLeft')}>{formatClock(left)}</p>
       </header>
       <div className="timebar"><i className={urgent ? 'urgent' : ''} style={{ width: `${pct}%` }} /></div>
+
       <main className="startup-carousel is-carousel">
         <div
           ref={trackRef}
-          className="startup-track"
+          className={`startup-track ${phase === 'snap' ? 'snapping' : ''}`}
           style={{ 
             '--active-idx': activeIdx,
-            transition: transition ? 'transform 1.2s cubic-bezier(0.25, 1, 0.5, 1)' : 'none'
+            '--slide-duration': `${SLIDE_MS}ms`,
+            transition: transition ? `transform var(--slide-duration) cubic-bezier(0.25, 1, 0.5, 1)` : 'none'
           }}
         >
           {displayStartups.map((s, i) => {
@@ -334,13 +365,14 @@ function TurnView({ board }) {
             }
             return (
               <StartupPanel
-                key={`${s.id}-${i}`}
+                key={i}
                 startup={s}
                 index={i % total}
                 turnNo={board.turn_no}
                 cardState={cardState}
                 reading={!loop || (phase === 'read' && i === activeIdx)}
                 onDone={loop ? advance : undefined}
+                // isSnapping={phase === 'snap'}
               />
             );
           })}
