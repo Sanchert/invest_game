@@ -10,6 +10,7 @@ import { validateGameForm } from './validation.js';
 import { useAuth } from './hooks/useAuth.js';
 import { request } from './connection/http.js';
 import RulesModal from './components/RulesModal.jsx';
+import { createPortal } from 'react-dom';
 
 const STORAGE_KEY = 'host_form_values';
 
@@ -197,28 +198,43 @@ function AddressBar() {
 export default function Landing() {
   const t = useT();
   const auth = useAuth();
-  // ДОБАВЛЯЕМ КЛЮЧ ДЛЯ ОБНОВЛЕНИЯ:
   const [refreshKey, setRefreshKey] = useState(0);
   const [showRules, setShowRules] = useState(false);
+  const [showHostGuide, setShowHostGuide] = useState(false);
+
+  const isHost = auth.role === 'host';
+
   return (
     <div className="landing">
       <div className="landing-header">
         <h1>{t('appName')}</h1>
-        {/* Обертка для кнопок в шапке, чтобы они стояли в ряд */}
         <div className="header-actions">
-          <button 
-            type="button" 
-            className="rules-trigger-btn" 
+          <button
+            type="button"
+            className="rules-trigger-btn"
             onClick={() => setShowRules(true)}
           >
             ❓ {t('rules') || 'Как играть'}
           </button>
+
+          {isHost && (
+            <button
+              type="button"
+              className="rules-trigger-btn host-guide-btn"
+              onClick={() => setShowHostGuide(true)}
+            >
+              📘 Гайд ведущего
+            </button>
+          )}
+
           <LanguageSwitcher />
         </div>
       </div>
+
       <AddressBar />
+
       <div className="landing-grid">
-        {auth.role === 'host' ? (
+        {isHost ? (
           <div className="host-dashboard">
             <div className="host-col">
               <HostForm key={refreshKey} />
@@ -231,8 +247,103 @@ export default function Landing() {
           <JoinForm onJoined={(room) => window.location.assign(`/play/${room}`)} />
         )}
       </div>
-      {/* Рендерим модалку в самом низу */}
+
       <RulesModal isOpen={showRules} onClose={() => setShowRules(false)} />
+      {isHost && (
+        <HostGuideModal isOpen={showHostGuide} onClose={() => setShowHostGuide(false)} />
+      )}
     </div>
+  );
+}
+
+export function HostGuideModal({ isOpen, onClose }) {
+  useEffect(() => {
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    if (isOpen) document.addEventListener('keydown', handleEsc);
+    return () => document.removeEventListener('keydown', handleEsc);
+  }, [isOpen, onClose]);
+
+  useEffect(() => {
+    if (isOpen) document.body.style.overflow = 'hidden';
+    else document.body.style.overflow = 'unset';
+    return () => { document.body.style.overflow = 'unset'; };
+  }, [isOpen]);
+
+  if (!isOpen) return null;
+
+  return createPortal(
+    <div className="rules-overlay" onClick={onClose}>
+      <div className="rules-content" onClick={(e) => e.stopPropagation()}>
+        <div className="rules-header">
+          <h2>Гайд ведущего</h2>
+          <button className="rules-close" onClick={onClose} aria-label="Закрыть">✕</button>
+        </div>
+
+        <div className="rules-body">
+          <h3>1. Перед занятием</h3>
+          <p>Запустите <code>InvestGame.exe</code>. Если Windows покажет предупреждение SmartScreen — «Подробнее → Выполнить в любом случае».</p>
+          <p>При первом запуске разрешите доступ в сети в окне брандмауэра. Компьютер и телефоны игроков должны быть в одной Wi-Fi/локальной сети.</p>
+          <p>Адрес для игроков и ссылка ведущего отображаются в консоли и в верхней плашке админки.</p>
+
+          <h3>2. Библиотека стартапов</h3>
+          <p>В блоке «Управление стартапами» можно выбрать существующий стартап, создать новый (<b>+ Новый</b>), сохранить или удалить.</p>
+          <ul>
+            <li><b>Slug</b> — уникальный идентификатор (латиница, цифры, дефис), после создания не меняется.</li>
+            <li><b>Название</b> и <b>описание</b>.</li>
+            <li><b>Цены по ходам</b>: первый элемент — стартовая цена, последний — финальная. Количество ходов = длина списка − 1.</li>
+            <li><b>Новости</b> и <b>инсайды</b> доступны со 2-го хода; ход указывается в поле слева.</li>
+          </ul>
+
+          <h3>3. Разметка описаний и новостей</h3>
+          <p>В текстовых полях поддерживаются простые теги в начале строки:</p>
+          <ul>
+            <li><code>[title] Текст</code> — заголовок.</li>
+            <li><code>[sub] Текст</code> — подзаголовок.</li>
+            <li><code>[img] media/файл.png | Подпись</code> — картинка с необязательной подписью.</li>
+            <li><code>[ul] … [/ul]</code> — маркированный список, пункты начинаются с <code>- </code>.</li>
+            <li><code>[ol] … [/ol]</code> — нумерованный список, пункты начинаются с <code>1. </code> или <code>1) </code>.</li>
+          </ul>
+          <p>Если нужно вывести буквальную квадратную скобку в начале строки — экранируйте её: <code>\[</code>.</p>
+          <p>Кнопки «+ Заголовок», «+ Подзаголовок», «+ Картинка», «+ Список», «+ Нумерация» вставляют заготовки в позицию курсора.</p>
+
+          <h3>4. Картинки</h3>
+          <p>Кнопка «+ Картинка» загружает файл в папку <code>media/</code> рядом с <code>InvestGame.exe</code> и вставляет тег <code>[img]</code>.</p>
+          <p>Допустимые форматы: png, jpg/jpeg, webp, gif. Имя файла: латиница/кириллица, цифры, <code>_</code>, <code>-</code>, <code>.</code>; без пробелов и символов <code>&lt;&gt;:"/\|?*</code>.</p>
+          <p>Одинаковые файлы не дублируются. Если имя уже занято другим содержимым, к нему добавится короткий хеш.</p>
+
+          <h3>5. Создание игры</h3>
+          <p>В блоке «Открыть табло» укажите количество ходов, длительность хода и выберите стартапы. Нажмите «Создать игру» — откроется табло с QR-кодом и кодом комнаты.</p>
+          <p>Игроки сканируют QR или вводят код комнаты на своих телефонах.</p>
+
+          <h3>6. Ход игры</h3>
+          <p>На табло карточки стартапов сменяются автоматически; текст прокручивается с паузами под скорость чтения.</p>
+          <p>В админке видно, сколько команд уже завершили ход. При необходимости игру можно завершить досрочно кнопкой «Завершить» в списке активных игр.</p>
+          <p>На экране игрока торговля накапливается локально и отправляется на сервер при подтверждении хода. Если сервер отклонил сделку (не хватает средств), ход не завершается, а баланс подтягивается с сервера.</p>
+
+          <h3>7. Результаты и финал</h3>
+          <p>После каждого хода на табло показываются новые цены, рейтинг и график капитала. В конце игры — итоговый рейтинг, график капитала, история цен и число купленных инсайдов.</p>
+
+          <h3>8. Остановка и сброс</h3>
+          <p>Остановить сервер можно кнопкой «Остановить сервер и выйти» в админке или закрытием окна консоли.</p>
+          <p>Данные хранятся рядом с <code>InvestGame.exe</code>: <code>game.db</code> (база), <code>.host_token</code> (токен ведущего), <code>media/</code> (картинки).</p>
+          <p>Чтобы начать с чистого листа, удалите <code>game.db</code> (и при необходимости <code>.host_token</code>) и запустите игру заново.</p>
+
+          <h3>9. Частые проблемы</h3>
+          <ul>
+            <li><b>Порт 8080 занят</b> (<code>Errno 10048</code>): закройте старый <code>InvestGame.exe</code> или запустите с ключом <code>--port 8081</code>.</li>
+            <li><b>Телефоны не видят сервер</b>: проверьте, что устройства в одной сети, брандмауэр разрешает приложение, в роутере не включена изоляция клиентов.</li>
+            <li><b>Картинка не загрузилась</b>: проверьте формат, имя файла и размер (до 5 МБ).</li>
+            <li><b>Закрылась вкладка ведущего</b>: откройте заново ссылку с токеном из консоли (<code>/#host_token=...</code>).</li>
+          </ul>
+        </div>
+
+        <div className="rules-footer">
+          <button className="rules-btn" onClick={onClose}>Понятно</button>
+        </div>
+      </div>
+    </div>,
+    document.body
   );
 }

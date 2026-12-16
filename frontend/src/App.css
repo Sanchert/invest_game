@@ -64,10 +64,54 @@ button, input, select, textarea { font: inherit; }
 .chart-label { font-size: 15px; font-weight: 700; }
 
 /* ---------- landing ---------- */
-.landing { max-width: 920px; margin: 0 auto; padding: 32px 16px; }
+.landing {
+  max-width: 920px; /* для экрана входа игрока */
+  margin: 0 auto;
+  padding: 32px 16px;
+}
+
+/* Когда открыта админка ведущего — расширяем страницу */
+.landing:has(.host-dashboard) {
+  max-width: 920px;
+}
+
 .landing h1 { font-size: 2rem; margin-bottom: 20px; }
 .landing-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
-.landing-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: start; }
+
+.landing-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: 1fr; /* убрали auto-fit — одна колонка */
+  align-items: start;
+}
+
+/* Сетка для экрана ведущего: теперь вертикально */
+.host-dashboard {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 24px;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  align-items: start;
+}
+
+.host-col {
+  width: 100%;
+  min-width: 0;
+}
+
+.host-col .field input:not([type="number"]),
+.host-col .editor-list select {
+  max-width: 920px;
+}
+
+/* Чтобы форма создания игры не растягивалась на 1500px */
+.host-dashboard > .host-col:first-child {
+  width: 100%;
+  max-width: 920px;
+  margin: 0 auto;
+}
 
 /* ---------- language switcher ---------- */
 .lang-switcher { display: flex; border: 2px solid var(--ink); border-radius: 10px; overflow: hidden; }
@@ -142,7 +186,7 @@ button, input, select, textarea { font: inherit; }
   opacity: .45; font-size: .6em; padding: .3em .6em; border-radius: 6px; cursor: pointer; }
 .leave-board:hover, .leave-board:focus-visible { opacity: 1; background: rgba(255, 255, 255, .14); }
 .board { min-height: 100vh; height: 100%; background: var(--ink); color: #fff; display: flex; 
-  flex-direction: column; gap: 1vw; padding: 2vw 3vw; font-size: clamp(14px, 1.45vw, 30px); }
+  flex-direction: column; gap: 1vw; padding: 2vw 3vw; font-size: clamp(14px, 1.05vw, 30px); }
 .board-center { align-items: center; justify-content: center; }
 .board-message { font-size: 2.4em; }
 .board .muted { color: rgba(255, 255, 255, .65); }
@@ -433,17 +477,12 @@ button, input, select, textarea { font: inherit; }
 /* Сетка для экрана ведущего */
 .host-dashboard {
   display: grid;
-  grid-template-columns: minmax(350px, 1fr) 1.2fr;
+  grid-template-columns: 1fr;
   gap: 24px;
-  max-width: 1200px;
+  width: 100%;
+  max-width: 1500px;
   margin: 0 auto;
   align-items: start;
-}
-
-@media (max-width: 900px) {
-  .host-dashboard {
-    grid-template-columns: 1fr;
-  }
 }
 
 /* Стили для редактора контента */
@@ -590,6 +629,18 @@ fieldset.content-block legend { font-weight: 600; padding: 0 6px; color: var(--m
   font-weight: 700;
 }
 
+/* кнопка - гайд по админке */
+.host-guide-btn {
+  border-color: var(--teal);
+  color: var(--teal);
+}
+
+.host-guide-btn:hover {
+  background: rgba(0, 166, 166, 0.08);
+  border-color: var(--teal);
+  color: var(--teal);
+}
+
 /* Шапка мобильной версии */
 .phone-header {
   display: flex;
@@ -694,6 +745,9 @@ button:active:not(:disabled),
   width: 100%;
   transform: none !important;
 }
+.startup-carousel.is-snapping .startup-panel {
+  transition: none !important;
+}
 .startup-carousel:not(.is-carousel) .startup-panel {
   flex: auto;
   height: auto;
@@ -725,12 +779,34 @@ button:active:not(:disabled),
   overflow: hidden;
   touch-action: none;
   scrollbar-width: none;
-  font-size: 1.3em;
-  line-height: 1.5;
+
+  font-size: clamp(12px, 1.2vw, 24px);
+  line-height: 1.45;
+
   white-space: pre-line;
   word-break: normal;
   overflow-wrap: break-word;
-  hyphens: none; 
+  hyphens: none;
+
+  /* Запас под градиент, чтобы в начале текста ничего не затухало */
+  padding-top: 18px;
+  padding-bottom: 18px;
+
+  /* Плавное исчезновение у верхнего и нижнего края */
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 18px,
+    #000 calc(100% - 18px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 18px,
+    #000 calc(100% - 18px),
+    transparent 100%
+  );
 }
 
 .startup-carousel .startup-body::-webkit-scrollbar { display: none; }
@@ -834,4 +910,334 @@ button:active:not(:disabled),
     gap: 10px;
     width: 100%;
   }
+}
+
+/* --- Блоки новостей --- */
+.news-heading {
+  margin: 0 0 0.5em;
+  font-size: 1.3em;
+  line-height: 1.2;
+  font-weight: 800;
+}
+
+.news-paragraph {
+  margin: 0 0 0.8em;
+  white-space: pre-line;
+  line-height: 1.45;
+}
+.news-paragraph:last-child { margin-bottom: 0; }
+
+.news-figure { margin: 0.8em 0; }
+
+.news-figure img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 12px;
+}
+
+.news-figure figcaption {
+  margin-top: 0.35em;
+  font-size: 0.85em;
+  color: var(--muted);
+  line-height: 1.3;
+}
+
+/* Табло / тёмная карточка */
+.startup-carousel .startup-body {
+  white-space: normal;
+  font-size: 1.2em;
+  line-height: 1.45;
+}
+
+.startup-carousel .startup-body .startup-head {
+  font-size: calc(1em / 1.2);
+  display: grid;
+  grid-template-columns: 1fr max-content;
+  align-items: baseline;
+  gap: 1vw;
+  margin-bottom: 0.8em;
+}
+
+.startup-carousel .startup-body .startup-head h2,
+.startup-carousel .startup-body .startup-head .price-tag {
+  margin: 0;
+  line-height: 1.1;
+}
+
+.startup-carousel .startup-body .news-paragraph {
+  font-size: 1em;
+  line-height: 1.45;
+  margin: 0 0 0.8em;
+}
+
+.startup-carousel .startup-body .news-figure img {
+  max-height: 42vh;
+  width: auto;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.startup-carousel .startup-body .news-figure figcaption {
+  font-size: 0.75em;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+/* Телефон / светлая карточка */
+.ticket-body .news-heading {
+  color: var(--text);
+  font-size: 1.25em;
+  margin: 0.2em 0 0.5em;
+}
+
+.ticket-body .news-paragraph {
+  color: var(--text);
+  font-size: 1em;
+  line-height: 1.5;
+  margin: 0 0 0.8em;
+  white-space: pre-line;
+}
+
+.ticket-body .news-figure img {
+  max-width: 100%;
+  border-radius: 10px;
+}
+
+.ticket-body .news-figure figcaption {
+  font-size: 0.85em;
+  color: var(--muted);
+}
+
+/* Редактор */
+.rich-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.editor-preview {
+  margin-top: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--text);
+}
+
+.editor-preview .news-heading,
+.editor-preview .news-paragraph,
+.editor-preview .news-figure figcaption {
+  color: var(--text);
+}
+
+.editor-array-item--news {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
+  margin-bottom: 10px;
+}
+
+.news-row-top {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  gap: 8px;
+  width: 100%;
+}
+
+.news-row-top input[type="number"] {
+  width: 70px;
+}
+
+.news-row-top .rich-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  min-width: 0;
+}
+
+.news-remove {
+  margin-left: auto;
+  justify-self: end;
+}
+
+/* Перебиваем глобальный textarea { width: 70px } */
+.editor-array-item--news textarea {
+  width: 100%;
+  min-height: 90px;
+  box-sizing: border-box;
+  resize: vertical;
+}
+
+.editor-array-item--news .editor-preview {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+
+/* Подзаголовок и списки */
+.news-subheading {
+  margin: 0.6em 0 0.3em;
+  font-size: 1.12em;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.news-list {
+  margin: 0 0 0.8em;
+  padding-left: 1.25em;
+  line-height: 1.45;
+}
+.news-list:last-child { margin-bottom: 0; }
+.news-list li { margin: 0 0 0.25em; }
+.news-list li:last-child { margin-bottom: 0; }
+.news-list--ordered { list-style: decimal; }
+.news-list:not(.news-list--ordered) { list-style: disc; }
+
+/* Тёмное табло */
+.startup-carousel .startup-body {
+  white-space: normal;
+  font-size: 1.2em;
+  line-height: 1.45;
+}
+.startup-carousel .startup-body .news-heading { color: #fff; font-size: 1.2em; margin: 0.2em 0 0.4em; color: #fff; }
+.startup-carousel .startup-body .news-subheading { font-size: 1.05em; margin: 0.5em 0 0.25em; }
+.startup-carousel .startup-body .news-subheading,
+.ticket-body .news-subheading { color: inherit; font-weight: 700; }
+.startup-carousel .startup-body .news-paragraph,
+.startup-carousel .startup-body .news-list { font-size: 1em; line-height: 1.4; color: #fff; margin: 0 0 0.6em; }
+.startup-carousel .startup-body .news-list li::marker { opacity: 0.7; }
+
+/* Светлая карточка игрока */
+.ticket-body .news-heading,
+.ticket-body .news-paragraph,
+.ticket-body .news-list { color: var(--text); }
+
+/* Подпись к картинке */
+.news-figure figcaption {
+  text-align: center;
+  margin-top: 0.35em;
+  font-size: 0.85em;
+  color: var(--muted);
+  line-height: 1.3;
+}
+.startup-carousel .news-figure figcaption {
+  color: rgba(255,255,255,.65);
+}
+
+/* Заглушка для битой картинки */
+.news-image-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 120px;
+  padding: 12px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 0.9em;
+  text-align: center;
+  background: rgba(0,0,0,.03);
+}
+.startup-carousel .news-image-fallback {
+  border-color: rgba(255,255,255,.25);
+  color: rgba(255,255,255,.6);
+  background: rgba(255,255,255,.04);
+}
+
+.news-figure img.is-zoomable { cursor: zoom-in; }
+
+/* Предупреждения редактора */
+.editor-warnings {
+  margin: 6px 0 0;
+  padding: 8px 12px 8px 24px;
+  list-style: disc;
+  border-radius: 8px;
+  background: #fff7e0;
+  color: #7a5a00;
+  font-size: 0.85em;
+  line-height: 1.4;
+}
+
+/* Тулбар в два ряда */
+.rich-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+/* Lightbox */
+.lightbox {
+  --lb-hpad: 16px;
+  --lb-vpad: 64px;
+
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(8, 12, 24, 0.92);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+  height: 100vh;
+  height: 100dvh;
+}
+
+.lightbox-stage {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  touch-action: none;
+
+  padding:
+    calc(var(--lb-vpad) + env(safe-area-inset-top))
+    calc(var(--lb-hpad) + env(safe-area-inset-right))
+    calc(var(--lb-vpad) + env(safe-area-inset-bottom))
+    calc(var(--lb-hpad) + env(safe-area-inset-left));
+}
+
+.lightbox-stage img {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 8px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+  background: #111;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.lightbox-toolbar {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top));
+  right: calc(12px + env(safe-area-inset-right));
+  z-index: 10000;
+  display: flex;
+  gap: 8px;
+}
+
+.lightbox-toolbar button {
+  min-width: 44px;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.lightbox-toolbar button:hover {
+  background: rgba(255, 255, 255, 0.22);
 }

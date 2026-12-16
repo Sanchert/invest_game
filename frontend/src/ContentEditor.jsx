@@ -1,13 +1,81 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import ActiveGames from './ActiveGames.jsx';
-import { request } from './connection/http.js'
+import { request, uploadMedia } from './connection/http.js'
+import NewsBlocks from './NewsBlocks.jsx';
+import { validateNewsText } from './formatNews.js';
+
+const NAME_RE = /^[0-9A-Za-z\u0400-\u04FF_.\-]+$/;
+
+function checkMediaName(file) {
+  const name = file.name;
+  const stem = name.replace(/\.[^.]+$/, '');
+  const ext = (name.match(/\.[^.]+$/)?.[0] || '').toLowerCase();
+  if (!['.png', '.jpg', '.jpeg', '.webp', '.gif'].includes(ext)) return 'Неподдерживаемый формат.';
+  if (!stem || stem.length > 64) return 'Недопустимая длина имени.';
+  if (!NAME_RE.test(stem)) return 'В имени недопустимые символы (пробелы, <>:"/\\|?*).';
+  return null;
+}
 
 export default function ContentEditor({ onRefresh }) {
   const [startups, setStartups] = useState([]);
   const [selectedSlug, setSelectedSlug] = useState('');
   const [form, setForm] = useState(null);
   const [status, setStatus] = useState({ type: '', msg: '' });
+  const fileInputRef = useRef(null);
+  const [uploadTarget, setUploadTarget] = useState(null);
+  const [previewDesc, setPreviewDesc] = useState(false);
+  const [previewNews, setPreviewNews] = useState({});
+  const descRef = useRef(null);
+  const newsRefs = useRef({});
+  const lastFocused = useRef({ kind: 'description' });
 
+  const setNewsRef = (index) => (el) => {
+    if (el) newsRefs.current[index] = el;
+    else delete newsRefs.current[index];
+  };
+
+  const insertSnippet = (snippet, target = lastFocused.current) => {
+    if (!form) return;
+
+    if (target.kind === 'description') {
+      const el = descRef.current;
+      const current = form.description || '';
+      const start = el ? (el.selectionStart ?? current.length) : current.length;
+      const end = el ? (el.selectionEnd ?? current.length) : current.length;
+      const next = current.slice(0, start) + snippet + current.slice(end);
+      handleChange('description', next);
+      requestAnimationFrame(() => {
+        if (!el) return;
+        const pos = start + snippet.length;
+        el.focus();
+        el.setSelectionRange(pos, pos);
+      });
+      return;
+    }
+
+    if (target.kind === 'news') {
+      const index = target.index;
+      const item = form.news[index];
+      if (!item) return;
+      const el = newsRefs.current[index];
+      const current = item.text || '';
+      const start = el ? (el.selectionStart ?? current.length) : current.length;
+      const end = el ? (el.selectionEnd ?? current.length) : current.length;
+      const next = current.slice(0, start) + snippet + current.slice(end);
+      updateArrayItem('news', index, 'text', next);
+      requestAnimationFrame(() => {
+        if (!el) return;
+        const pos = start + snippet.length;
+        el.focus();
+        el.setSelectionRange(pos, pos);
+      });
+    }
+  };
+
+  const insertTitle = () => insertSnippet('\n[title] Заголовок\n');
+  const insertSub = () => insertSnippet('\n[sub] Подзаголовок\n');
+  const insertUl = () => insertSnippet('\n[ul]\n- Пункт 1\n- Пункт 2\n[/ul]\n');
+  const insertOl = () => insertSnippet('\n[ol]\n1. Пункт 1\n2. Пункт 2\n[/ol]\n');
   // Теперь возвращает данные, чтобы вызывающий код мог сразу ими воспользоваться
   const fetchStartups = async () => {
     try {
@@ -128,6 +196,54 @@ export default function ContentEditor({ onRefresh }) {
 
   const maxTurn = form.prices.length - 1;
 
+  const openImagePicker = (target) => {
+    setUploadTarget(target);
+    fileInputRef.current?.click();
+  };
+
+  const onFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !uploadTarget) return;
+
+    const nameError = checkMediaName(file);
+    if (nameError) {
+      setStatus({ type: 'error', msg: nameError });
+      setUploadTarget(null);
+      return;
+    }
+
+    setStatus({ type: 'loading', msg: 'Загрузка картинки...' });
+    try {
+      const mediaPath = await uploadMedia(file);
+      const snippet = `\n[img] ${mediaPath} | Подпись\n`;
+      insertSnippet(snippet, uploadTarget);
+
+      if (uploadTarget.kind === 'description') {
+        handleChange('description', (form.description || '') + snippet);
+      } else if (uploadTarget.kind === 'news') {
+        const current = form.news[uploadTarget.index]?.text || '';
+        updateArrayItem('news', uploadTarget.index, 'text', current + snippet);
+      }
+
+      setStatus({ type: 'success', msg: 'Картинка добавлена' });
+    } catch (err) {
+      setStatus({ type: 'error', msg: err.message });
+    } finally {
+      setUploadTarget(null);
+    }
+  };
+
+  const prependTitle = (kind, index) => {
+    const prefix = '[title] Заголовок\n\n';
+    if (kind === 'description') {
+      handleChange('description', prefix + (form.description || ''));
+    } else {
+      const current = form.news[index]?.text || '';
+      updateArrayItem('news', index, 'text', prefix + current);
+    }
+  };
+
   const handleShutdown = async () => {
     if (!window.confirm("Вы уверены, что хотите ОСТАНОВИТЬ СЕРВЕР? Все игроки будут отключены.")) return;
     
@@ -150,20 +266,15 @@ export default function ContentEditor({ onRefresh }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <ActiveGames onRefresh={fetchStartups} />
       <div className="panel">
-        <h2>Управление стартапами</h2>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          style={{ display: 'none' }}
+          onChange={onFileChange}
+        />
 
-        {status.msg && (
-          <div style={{
-            padding: '10px',
-            borderRadius: 'var(--radius)',
-            background: status.type === 'error' ? '#fdecea' : '#e8f5e9',
-            color: status.type === 'error' ? '#B3261E' : '#2E7D32',
-            fontWeight: 600,
-            marginBottom: '10px'
-          }}>
-            {status.msg}
-          </div>
-        )}
+        <h2>Управление стартапами</h2>
 
         <div className="editor-list">
           <select value={selectedSlug} onChange={(e) => selectStartup(e.target.value, startups)}>
@@ -187,7 +298,49 @@ export default function ContentEditor({ onRefresh }) {
 
         <div className="field">
           <span>Описание</span>
-          <textarea value={form.description} onChange={e => handleChange('description', e.target.value)} rows={3} />
+
+          <div className="rich-toolbar">
+            <button type="button" className="btn secondary small" onMouseDown={(e) => e.preventDefault()} onClick={insertTitle}>
+              + Заголовок
+            </button>
+            <button type="button" className="btn secondary small" onMouseDown={(e) => e.preventDefault()} onClick={insertSub}>
+              + Подзаголовок
+            </button>
+            <button type="button" className="btn secondary small" onMouseDown={(e) => e.preventDefault()} onClick={() => openImagePicker({ kind: 'description' })}>
+              + Картинка
+            </button>
+
+            <button type="button" className="btn secondary small" onMouseDown={(e) => e.preventDefault()} onClick={insertUl}>
+              + Список
+            </button>
+            <button type="button" className="btn secondary small" onMouseDown={(e) => e.preventDefault()} onClick={insertOl}>
+              + Нумерация
+            </button>
+            <button type="button" className="btn ghost small" onClick={() => setPreviewDesc((v) => !v)}>
+              {previewDesc ? 'Скрыть предпросмотр' : 'Предпросмотр'}
+            </button>
+          </div>
+
+          <textarea
+            ref={descRef}
+            value={form.description}
+            onFocus={() => { lastFocused.current = { kind: 'description' }; }}
+            onChange={(e) => handleChange('description', e.target.value)}
+            rows={6}
+            placeholder="Текст. Теги: [title], [sub], [img] media/... | подпись, [ul]...[/ul], [ol]...[/ol]"
+          />
+
+          {validateNewsText(form.description).length > 0 && (
+            <ul className="editor-warnings">
+              {validateNewsText(form.description).map((w, idx) => <li key={idx}>{w}</li>)}
+            </ul>
+          )}
+
+          {previewDesc && (
+            <div className="editor-preview">
+              <NewsBlocks text={form.description} zoomable={false} />
+            </div>
+          )}
         </div>
 
         <fieldset className="content-block">
@@ -210,27 +363,68 @@ export default function ContentEditor({ onRefresh }) {
         <fieldset className="content-block">
           <legend>Новости (доступны ходы 2..{maxTurn})</legend>
           {form.news.map((n, i) => (
-            <div key={i} className="editor-array-item">
-              <input
-                    type="number"
-                    min={2}
-                    max={maxTurn}
-                    value={n.turn}
-                    onChange={e => {
-                        let val = parseInt(e.target.value) || 2;
-                        if (val > maxTurn) val = maxTurn;
-                        if (val < 2) val = 2;
-                        updateArrayItem('news', i, 'turn', val);
-                    }}
-              />
-              <textarea 
-                    value={n.text} 
-                    placeholder="Текст новости" 
-                    onChange={e => updateArrayItem('news', i, 'text', e.target.value)} 
-                    rows={3}
-                    style={{ flex: 1, resize: 'vertical', minHeight: '80px', maxHeight: '250px' }}
+            <div key={i} className="editor-array-item editor-array-item--news">
+              <div className="news-row-top">
+                <input
+                  type="number"
+                  min={2}
+                  max={maxTurn}
+                  value={n.turn}
+                  onChange={(e) => {
+                    let val = parseInt(e.target.value, 10) || 2;
+                    if (val > maxTurn) val = maxTurn;
+                    if (val < 2) val = 2;
+                    updateArrayItem('news', i, 'turn', val);
+                  }}
                 />
-              <button type="button" className="btn danger small" onClick={() => removeArrayItem('news', i)}>x</button>
+
+                <div className="rich-toolbar">
+                  <button type="button" className="btn secondary small" onMouseDown={(e) => e.preventDefault()} onClick={() => { lastFocused.current = { kind: 'news', index: i }; insertTitle(); }}>
+                    + Заголовок
+                  </button>
+                  <button type="button" className="btn secondary small" onMouseDown={(e) => e.preventDefault()} onClick={() => { lastFocused.current = { kind: 'news', index: i }; insertSub(); }}>
+                    + Подзаголовок
+                  </button>
+                  <button type="button" className="btn secondary small" onMouseDown={(e) => e.preventDefault()} onClick={() => openImagePicker({ kind: 'news', index: i })}>
+                    + Картинка
+                  </button>
+
+                  <button type="button" className="btn secondary small" onMouseDown={(e) => e.preventDefault()} onClick={() => { lastFocused.current = { kind: 'news', index: i }; insertUl(); }}>
+                    + Список
+                  </button>
+                  <button type="button" className="btn secondary small" onMouseDown={(e) => e.preventDefault()} onClick={() => { lastFocused.current = { kind: 'news', index: i }; insertOl(); }}>
+                    + Нумерация
+                  </button>
+                  <button type="button" className="btn ghost small" onClick={() => setPreviewNews((p) => ({ ...p, [i]: !p[i] }))}>
+                    {previewNews[i] ? 'Скрыть' : 'Предпросмотр'}
+                  </button>
+                </div>
+
+                <button type="button" className="btn danger small news-remove" onClick={() => removeArrayItem('news', i)}>
+                  x
+                </button>
+              </div>
+
+              <textarea
+                ref={setNewsRef(i)}
+                value={n.text}
+                onFocus={() => { lastFocused.current = { kind: 'news', index: i }; }}
+                placeholder="Текст. [title], [sub], [img] media/... | подпись, [ul]...[/ul], [ol]...[/ol]"
+                onChange={(e) => updateArrayItem('news', i, 'text', e.target.value)}
+                rows={4}
+              />
+
+              {validateNewsText(n.text).length > 0 && (
+                <ul className="editor-warnings">
+                  {validateNewsText(n.text).map((w, idx) => <li key={idx}>{w}</li>)}
+                </ul>
+              )}
+
+              {previewNews[i] && (
+                <div className="editor-preview">
+                  <NewsBlocks text={n.text} zoomable={false} />
+                </div>
+              )}
             </div>
           ))}
           <button type="button" className="btn secondary small" onClick={() => addArrayItem('news', { turn: 2, text: '' })}>+ Новость</button>
@@ -278,6 +472,19 @@ export default function ContentEditor({ onRefresh }) {
             </button>
           )}
         </div>
+        {status.msg && (
+          <div style={{
+            padding: '10px',
+            borderRadius: 'var(--radius)',
+            background: status.type === 'error' ? '#fdecea' : '#e8f5e9',
+            color: status.type === 'error' ? '#B3261E' : '#2E7D32',
+            fontWeight: 600,
+            marginBottom: '10px'
+          }}>
+            {status.msg}
+          </div>
+        )}
+
         {/* НОВАЯ КНОПКА ОСТАНОВКИ СЕРВЕРА */}
         <div style={{ marginTop: '30px', paddingTop: '20px', borderTop: '1px solid var(--line)' }}>
           <button 

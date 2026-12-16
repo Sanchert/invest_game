@@ -10,6 +10,9 @@ import {
 import { formatClock, startupColor } from './ui.js';
 import { useT } from './strings.js';
 import { useGameStream } from './hooks/useGameStream.js';
+import NewsBlocks from './NewsBlocks.jsx';
+import { getNewsStats } from './formatNews.js';
+
 
 function LeaveBoard({ phase }) {
   const t = useT();
@@ -161,9 +164,11 @@ function StartupPanel({ startup, index, turnNo, cardState, reading, onDone }) {
     if (!reading) return undefined;
     const el = bodyRef.current;
     if (!el) return undefined;
+
     let cancelled = false;
     const timeouts = new Set();
     let raf = 0;
+
     const sleep = (ms) => new Promise((resolve) => {
       const id = setTimeout(() => {
         timeouts.delete(id);
@@ -171,9 +176,11 @@ function StartupPanel({ startup, index, turnNo, cardState, reading, onDone }) {
       }, ms);
       timeouts.add(id);
     });
+
     const nextFrame = () => new Promise((resolve) => {
       raf = requestAnimationFrame(resolve);
     });
+
     const animateScroll = (to, ms) => new Promise((resolve) => {
       const from = el.scrollTop;
       const start = performance.now();
@@ -190,47 +197,73 @@ function StartupPanel({ startup, index, turnNo, cardState, reading, onDone }) {
       raf = requestAnimationFrame(step);
     });
 
-    (async () => {
-      el.scrollTop = 0;
-      await nextFrame();
-      await nextFrame();
-      if (cancelled) return;
-      
-      const pages = pageCount(el);
-      
-      // Считаем слова и делим их на количество страниц
-      const wordCount = text ? text.trim().split(/\s+/).length : 0;
-      const wordsPerPage = Math.ceil(wordCount / pages);
-      
-      // Динамическое время: базовое + время на слова
-      const dynamicHoldTime = BASE_HOLD_MS + (wordsPerPage * MS_PER_WORD);
-      
-      // Берем максимум: либо ваш минимум (8 сек), либо время на чтение
-      const firstHold = Math.max(FIRST_HOLD_MS, dynamicHoldTime);
-      const nextHold = Math.max(PAGE_HOLD_MS, dynamicHoldTime);
-      
-      await sleep(firstHold);
-      if (cancelled) return;
+    const waitForImages = async () => {
+      const imgs = Array.from(el.querySelectorAll('img'));
+      if (!imgs.length) return;
+      await Promise.all(imgs.map((img) => {
+        if (img.complete) return Promise.resolve();
+        return new Promise((resolve) => {
+          const done = () => resolve();
+          img.addEventListener('load', done, { once: true });
+          img.addEventListener('error', done, { once: true });
+          const id = setTimeout(done, 3000);
+          timeouts.add(id);
+        });
+      }));
+    };
 
-      if (pages > 1) {
-        const maxScroll = el.scrollHeight - el.clientHeight;
-        const view = el.clientHeight;
-        const overlap = 0.85; 
-        
-        for (let page = 1; page < pages; page += 1) {
-          // Используем вашу константу PAGE_SCROLL_MS
-          await animateScroll(Math.min(page * (view * overlap), maxScroll), PAGE_SCROLL_MS);
-          if (cancelled) return;
-          
-          // Ждем следующее время
-          await sleep(nextHold); 
-          if (cancelled) return;
+    (async () => {
+      try {
+        el.scrollTop = 0;
+        await nextFrame();
+        await nextFrame();
+        if (cancelled) return;
+
+        await waitForImages();
+        if (cancelled) return;
+
+        const pages = pageCount(el);
+        const { words, images } = getNewsStats(text);
+        const wordsPerPage = Math.max(1, Math.ceil(words / pages));
+        const imagesPerPage = images / pages;
+
+        const IMAGE_HOLD_MS = 2500;
+        const dynamicHoldTime =
+          BASE_HOLD_MS + wordsPerPage * MS_PER_WORD + imagesPerPage * IMAGE_HOLD_MS;
+
+        const firstHold = Math.max(FIRST_HOLD_MS, dynamicHoldTime);
+        const nextHold = Math.max(PAGE_HOLD_MS, dynamicHoldTime);
+
+        await sleep(firstHold);
+        if (cancelled) return;
+
+        if (pages > 1) {
+          const maxScroll = el.scrollHeight - el.clientHeight;
+          const view = el.clientHeight;
+          const overlap = 0.85;
+
+          for (let page = 1; page < pages; page += 1) {
+            await animateScroll(Math.min(page * (view * overlap), maxScroll), PAGE_SCROLL_MS);
+            if (cancelled) return;
+            await sleep(nextHold);
+            if (cancelled) return;
+          }
+
+          // Обратная прокрутка к началу без пауз, с той же скоростью, что и вперёд
+          const currentScroll = el.scrollTop;
+          if (currentScroll > 0 && maxScroll > 0) {
+            const fullForwardMs = (pages - 1) * PAGE_SCROLL_MS;
+            const reverseMs = Math.max(300, (currentScroll / maxScroll) * fullForwardMs);
+            await animateScroll(0, reverseMs);
+            if (cancelled) return;
+          }
         }
+
+        if (!cancelled) onDoneRef.current?.();
+      } catch (err) {
+        console.error('StartupPanel auto-scroll error:', err);
+        if (!cancelled) onDoneRef.current?.();
       }
-      
-      // Пауза перед переключением на следующую карточку (можно оставить 1 секунду или использовать константу)
-      await sleep(1000); 
-      if (!cancelled) onDoneRef.current?.();
     })();
 
     return () => {
@@ -240,21 +273,29 @@ function StartupPanel({ startup, index, turnNo, cardState, reading, onDone }) {
     };
   }, [reading, text]);
 
-  return (
+    return (
     <article
       className={`startup-panel ${startup.open ? '' : 'is-closed'} ${cardState}`}
       style={{ '--accent': startupColor(index) }}
     >
-      <header className="startup-head">
-        <h2>{startup.name}</h2>
-        {startup.price != null && (
-          <p className="price-tag">
-            <span>{t('priceShort')}</span>
-            <strong className="tnum">{startup.price}</strong>
-          </p>
-        )}
-      </header>
-      <p ref={bodyRef} className={`startup-body ${startup.open ? '' : 'muted'}`}>{text}</p>
+      <div
+        ref={bodyRef}
+        className={`startup-body ${startup.open ? '' : 'muted'}`}
+      >
+        <header className="startup-head">
+          <h2>{startup.name}</h2>
+          {startup.price != null && (
+            <p className="price-tag">
+              <span>{t('priceShort')}</span>
+              <strong className="tnum">{startup.price}</strong>
+            </p>
+          )}
+        </header>
+
+        {startup.open
+          ? <NewsBlocks text={body} zoomable={false} />
+          : <p className="news-paragraph">{t('closedText')}</p>}
+      </div>
     </article>
   );
 }
@@ -346,7 +387,7 @@ function TurnView({ board }) {
       </header>
       <div className="timebar"><i className={urgent ? 'urgent' : ''} style={{ width: `${pct}%` }} /></div>
 
-      <main className="startup-carousel is-carousel">
+      <main className={`startup-carousel is-carousel ${phase === 'snap' ? 'is-snapping' : ''}`}>
         <div
           ref={trackRef}
           className={`startup-track ${phase === 'snap' ? 'snapping' : ''}`}

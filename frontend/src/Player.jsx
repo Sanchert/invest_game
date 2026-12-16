@@ -6,7 +6,7 @@ import {
 import { useGameStream } from './hooks/useGameStream.js';
 import { PHASE } from './constants.js';
 import JoinForm from './JoinForm.jsx';
-import PriceList from './PriceList.jsx';
+import NewsBlocks from './NewsBlocks.jsx';
 import { useSwipeable } from 'react-swipeable';
 import PriceChart from './PriceChart.jsx';
 import { t, useT } from './strings.js';
@@ -274,9 +274,14 @@ function NewsCard({ startup, index, turnNo }) {
         <h3>{startup.name}</h3>
         {!startup.open && <span className="tag">{t('closed')}</span>}
       </div>
-      <p className="ticket-body">{startup.open ? body : t('closedText')}</p>
-      {turnNo > 1 && startup.open && startup.news && (
-        <details className="about"><summary>{t('about')}</summary><p>{startup.description}</p></details>
+       <div className="ticket-body">
+        {startup.open? <NewsBlocks text={body} zoomable /> : <p>{t('closedText')}</p>}
+      </div>
+       {turnNo > 1 && startup.open && startup.news && (
+        <details className="about">
+          <summary>{t('about')}</summary>
+          <NewsBlocks text={startup.description} zoomable />
+        </details>
       )}
     </article>
   );
