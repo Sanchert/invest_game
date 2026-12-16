@@ -237,18 +237,18 @@ export default function ContentEditor({ onRefresh }) {
         </fieldset>
 
         <fieldset className="content-block">
-          <legend>Инсайды (доступны ходы 1..{maxTurn})</legend>
+          <legend>Инсайды (доступны ходы 2..{maxTurn})</legend>
           {form.insiders.map((ins, i) => (
             <div key={i} className="editor-array-item">
               <input
                 type="number"
-                min={1}
+                min={2}
                 max={maxTurn}
                 value={ins.turn}
                 onChange={e => {
-                    let val = parseInt(e.target.value) || 1;
+                    let val = parseInt(e.target.value) || 2;
                     if (val > maxTurn) val = maxTurn;
-                    if (val < 1) val = 1;
+                    if (val < 2) val = 2;
                     updateArrayItem('insiders', i, 'turn', val);
                 }}
               />
@@ -262,7 +262,7 @@ export default function ContentEditor({ onRefresh }) {
               <button type="button" className="btn danger small" onClick={() => removeArrayItem('insiders', i)}>x</button>
             </div>
           ))}
-          <button type="button" className="btn secondary small" onClick={() => addArrayItem('insiders', { turn: 1, text: '' })}>+ Инсайд</button>
+          <button type="button" className="btn secondary small" onClick={() => addArrayItem('insiders', { turn: 2, text: '' })}>+ Инсайд</button>
         </fieldset>
 
         <div style={{ display: 'flex', gap: '10px', marginTop: '10px' }}>

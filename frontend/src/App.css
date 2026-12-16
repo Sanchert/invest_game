@@ -20,7 +20,7 @@
 }
 * { box-sizing: border-box; }
 html { height: 100%; }
-body { margin: 0; background: var(--paper); color: var(--text); font-size: 16px; line-height: 1.45; overflow-x: hidden; }
+body { margin: 0; background: var(--paper); color: var(--text); font-size: 16px; line-height: 1.45; overflow-x: clip; }
 h1, h2, h3, p, ul, ol { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
 button, input, select, textarea { font: inherit; }
@@ -651,10 +651,11 @@ button:active:not(:disabled),
   flex: 1; /* Заставляет карусель занять ВСЁ оставшееся место */
   min-height: 0; /* Важный хак для Flexbox, чтобы контент не вылезал */
   width: 100%;
-  overflow: hidden; 
+  /* overflow: hidden;  */
   position: relative;
   display: flex;
   align-items: center;
+  overflow: visible;
 }
 
 .startup-panel {
@@ -711,7 +712,7 @@ button:active:not(:disabled),
   opacity: 1;
   filter: blur(0);
   z-index: 10;
-  box-shadow: 0 10px 30px rgba(0,0,0,0.5); /* Тень для отрыва от фона */
+  box-shadow: 0 6px 20px rgba(0,0,0,0.5); /* Тень для отрыва от фона */
 }
 
 .startup-panel h2 { font-size: 1.8em; margin: 0; }
