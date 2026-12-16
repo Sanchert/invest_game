@@ -16,6 +16,30 @@ function checkMediaName(file) {
   return null;
 }
 
+function IconButton({
+  icon,
+  label,
+  onClick,
+  danger = false,
+  active = false,
+  disabled = false,
+}) {
+  return (
+    <button
+      type="button"
+      className={`icon-btn${danger ? ' icon-btn--danger' : ''}${active ? ' is-active' : ''}`}
+      onClick={onClick}
+      disabled={disabled}
+      title={label}
+      aria-label={label}
+      aria-pressed={active || undefined}
+      onMouseDown={(e) => e.preventDefault()}
+    >
+      <span className={`icon icon--${icon}`} aria-hidden="true" />
+    </button>
+  );
+}
+
 export default function ContentEditor({ onRefresh }) {
   const [startups, setStartups] = useState([]);
   const [selectedSlug, setSelectedSlug] = useState('');
@@ -72,10 +96,10 @@ export default function ContentEditor({ onRefresh }) {
     }
   };
 
-  const insertTitle = () => insertSnippet('\n[title] Заголовок\n');
-  const insertSub = () => insertSnippet('\n[sub] Подзаголовок\n');
-  const insertUl = () => insertSnippet('\n[ul]\n- Пункт 1\n- Пункт 2\n[/ul]\n');
-  const insertOl = () => insertSnippet('\n[ol]\n1. Пункт 1\n2. Пункт 2\n[/ol]\n');
+  // const insertTitle = () => insertSnippet('\n[title] Заголовок\n');
+  // const insertSub = () => insertSnippet('\n[sub] Подзаголовок\n');
+  // const insertUl = () => insertSnippet('\n[ul]\n- Пункт 1\n- Пункт 2\n[/ul]\n');
+  // const insertOl = () => insertSnippet('\n[ol]\n1. Пункт 1\n2. Пункт 2\n[/ol]\n');
   // Теперь возвращает данные, чтобы вызывающий код мог сразу ими воспользоваться
   const fetchStartups = async () => {
     try {
@@ -300,25 +324,37 @@ export default function ContentEditor({ onRefresh }) {
           <span>Описание</span>
 
           <div className="rich-toolbar">
-            <button type="button" className="btn secondary small" onMouseDown={(e) => e.preventDefault()} onClick={insertTitle}>
-              + Заголовок
-            </button>
-            <button type="button" className="btn secondary small" onMouseDown={(e) => e.preventDefault()} onClick={insertSub}>
-              + Подзаголовок
-            </button>
-            <button type="button" className="btn secondary small" onMouseDown={(e) => e.preventDefault()} onClick={() => openImagePicker({ kind: 'description' })}>
-              + Картинка
-            </button>
-
-            <button type="button" className="btn secondary small" onMouseDown={(e) => e.preventDefault()} onClick={insertUl}>
-              + Список
-            </button>
-            <button type="button" className="btn secondary small" onMouseDown={(e) => e.preventDefault()} onClick={insertOl}>
-              + Нумерация
-            </button>
-            <button type="button" className="btn ghost small" onClick={() => setPreviewDesc((v) => !v)}>
-              {previewDesc ? 'Скрыть предпросмотр' : 'Предпросмотр'}
-            </button>
+            <IconButton
+              icon="h1"
+              label="Вставить заголовок [title]"
+              onClick={() => insertSnippet('\n[title] Заголовок\n', { kind: 'description' })}
+            />
+            <IconButton
+              icon="h2"
+              label="Вставить подзаголовок [sub]"
+              onClick={() => insertSnippet('\n[sub] Подзаголовок\n', { kind: 'description' })}
+            />
+            <IconButton
+              icon="image"
+              label="Загрузить картинку [img]"
+              onClick={() => openImagePicker({ kind: 'description' })}
+            />
+            <IconButton
+              icon="ul"
+              label="Вставить маркированный список [ul]"
+              onClick={() => insertSnippet('\n[ul]\n- Пункт 1\n- Пункт 2\n[/ul]\n', { kind: 'description' })}
+            />
+            <IconButton
+              icon="ol"
+              label="Вставить нумерованный список [ol]"
+              onClick={() => insertSnippet('\n[ol]\n1. Пункт 1\n2. Пункт 2\n[/ol]\n', { kind: 'description' })}
+            />
+            <IconButton
+              icon={previewDesc ? 'eye-closed' : 'eye'}
+              label={previewDesc ? 'Скрыть предпросмотр' : 'Показать предпросмотр'}
+              active={previewDesc}
+              onClick={() => setPreviewDesc((v) => !v)}
+            />
           </div>
 
           <textarea
@@ -353,7 +389,13 @@ export default function ContentEditor({ onRefresh }) {
                 newPrices[i] = parseInt(e.target.value) || 0;
                 handleChange('prices', newPrices);
               }} />
-              <button type="button" className="btn danger small" onClick={() => removeArrayItem('prices', i)} disabled={form.prices.length <= 2}>x</button>
+              <IconButton
+                icon="trash"
+                label="Удалить цену"
+                danger
+                disabled={form.prices.length <= 2}
+                onClick={() => removeArrayItem('prices', i)}
+              />
             </div>
           ))}
           <button type="button" className="btn secondary small" onClick={() => addArrayItem('prices', 10)}>+ Цена</button>
@@ -379,30 +421,45 @@ export default function ContentEditor({ onRefresh }) {
                 />
 
                 <div className="rich-toolbar">
-                  <button type="button" className="btn secondary small" onMouseDown={(e) => e.preventDefault()} onClick={() => { lastFocused.current = { kind: 'news', index: i }; insertTitle(); }}>
-                    + Заголовок
-                  </button>
-                  <button type="button" className="btn secondary small" onMouseDown={(e) => e.preventDefault()} onClick={() => { lastFocused.current = { kind: 'news', index: i }; insertSub(); }}>
-                    + Подзаголовок
-                  </button>
-                  <button type="button" className="btn secondary small" onMouseDown={(e) => e.preventDefault()} onClick={() => openImagePicker({ kind: 'news', index: i })}>
-                    + Картинка
-                  </button>
-
-                  <button type="button" className="btn secondary small" onMouseDown={(e) => e.preventDefault()} onClick={() => { lastFocused.current = { kind: 'news', index: i }; insertUl(); }}>
-                    + Список
-                  </button>
-                  <button type="button" className="btn secondary small" onMouseDown={(e) => e.preventDefault()} onClick={() => { lastFocused.current = { kind: 'news', index: i }; insertOl(); }}>
-                    + Нумерация
-                  </button>
-                  <button type="button" className="btn ghost small" onClick={() => setPreviewNews((p) => ({ ...p, [i]: !p[i] }))}>
-                    {previewNews[i] ? 'Скрыть' : 'Предпросмотр'}
-                  </button>
+                  <IconButton
+                    icon="h1"
+                    label="Вставить заголовок [title]"
+                    onClick={() => insertSnippet('\n[title] Заголовок\n', { kind: 'news', index: i })}
+                  />
+                  <IconButton
+                    icon="h2"
+                    label="Вставить подзаголовок [sub]"
+                    onClick={() => insertSnippet('\n[sub] Подзаголовок\n', { kind: 'news', index: i })}
+                  />
+                  <IconButton
+                    icon="image"
+                    label="Загрузить картинку [img]"
+                    onClick={() => openImagePicker({ kind: 'news', index: i })}
+                  />
+                  <IconButton
+                    icon="ul"
+                    label="Вставить маркированный список [ul]"
+                    onClick={() => insertSnippet('\n[ul]\n- Пункт 1\n- Пункт 2\n[/ul]\n', { kind: 'news', index: i })}
+                  />
+                  <IconButton
+                    icon="ol"
+                    label="Вставить нумерованный список [ol]"
+                    onClick={() => insertSnippet('\n[ol]\n1. Пункт 1\n2. Пункт 2\n[/ol]\n', { kind: 'news', index: i })}
+                  />
+                  <IconButton
+                    icon={previewNews[i] ? 'eye-closed' : 'eye'}
+                    label={previewNews[i] ? 'Скрыть предпросмотр' : 'Показать предпросмотр'}
+                    active={!!previewNews[i]}
+                    onClick={() => setPreviewNews((p) => ({ ...p, [i]: !p[i] }))}
+                  />
                 </div>
 
-                <button type="button" className="btn danger small news-remove" onClick={() => removeArrayItem('news', i)}>
-                  x
-                </button>
+                <IconButton
+                  icon="trash"
+                  label="Удалить новость"
+                  danger
+                  onClick={() => removeArrayItem('news', i)}
+                />
               </div>
 
               <textarea
@@ -453,7 +510,12 @@ export default function ContentEditor({ onRefresh }) {
                 rows={3}
                 style={{ flex: 1, resize: 'vertical', minHeight: '80px', maxHeight: '250px' }}
               />
-              <button type="button" className="btn danger small" onClick={() => removeArrayItem('insiders', i)}>x</button>
+              <IconButton
+                icon="trash"
+                label="Удалить инсайд"
+                danger
+                onClick={() => removeArrayItem('insiders', i)}
+              />
             </div>
           ))}
           <button type="button" className="btn secondary small" onClick={() => addArrayItem('insiders', { turn: 2, text: '' })}>+ Инсайд</button>

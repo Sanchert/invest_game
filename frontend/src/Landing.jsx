@@ -213,8 +213,11 @@ export default function Landing() {
             type="button"
             className="rules-trigger-btn"
             onClick={() => setShowRules(true)}
+            title="Как играть"
+            aria-label="Как играть"
           >
-            ❓ {t('rules') || 'Как играть'}
+            <span className="icon icon--rules" aria-hidden="true" />
+            <span className="rules-btn-label">{t('rules') || 'Как играть'}</span>
           </button>
 
           {isHost && (
@@ -222,8 +225,11 @@ export default function Landing() {
               type="button"
               className="rules-trigger-btn host-guide-btn"
               onClick={() => setShowHostGuide(true)}
+              title="Гайд ведущего"
+              aria-label="Гайд ведущего"
             >
-              📘 Гайд ведущего
+              <span className="icon icon--host-guide" aria-hidden="true" />
+              <span className="rules-btn-label">Гайд ведущего</span>
             </button>
           )}
 

@@ -5,7 +5,7 @@ import App from './App.jsx';
 
 // Версия приложения. МЕНЯЙТЕ ЕЁ КАЖДЫЙ РАЗ, КОГДА ОБНОВЛЯЕТЕ КОД.
 // Это заставит браузер очистить старые данные при запуске.
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.2.1';
 const savedVersion = sessionStorage.getItem('app_version');
 
 if (savedVersion !== APP_VERSION) {

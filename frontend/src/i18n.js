@@ -2,7 +2,7 @@
 
 const en = {
   // rules
-  rules: 'Как играть',
+  rules: 'How to play',
   // Game Name
   appName: 'Invest Game',
   // landing
