@@ -10,7 +10,7 @@ import rules
 from constants import ErrorCode, Phase
 from database import SessionLocal
 from game.errors import GameError
-from models import Game, GameStartup, Insider, News, Startup, StartupPrice
+from models import Game, GameStartup, Insider, News, Startup
 
 log = logging.getLogger("invest")
 
@@ -33,22 +33,27 @@ def import_pack(db: Session, startups: list) -> dict:
             if running:
                 raise GameError(ErrorCode.STARTUP_IN_USE,
                                 f"{s['slug']!r} is used by a game that has not finished.")
-            for model in (StartupPrice, News, Insider):
+            for model in (News, Insider):
                 db.execute(delete(model).where(model.startup_id == existing.id))
             existing.name, existing.description = s["name"], s["description"]
-            existing.last_turn = len(s["prices"]) - 1
+            existing.start_price = s["prices"][0]
+            existing.after_description_price = s["prices"][1]
+            existing.last_turn = len(s["news"]) + 1
             startup = existing
             updated += 1
         else:
-            startup = Startup(slug=s["slug"], name=s["name"], description=s["description"],
-                              last_turn=len(s["prices"]) - 1)
+            startup = Startup(
+                slug=s["slug"], name=s["name"], description=s["description"],
+                start_price=s["prices"][0],
+                after_description_price=s["prices"][1],
+                last_turn=len(s["news"]) + 1,
+            )
             db.add(startup)
             created += 1
         db.flush()
-        for step, price in enumerate(s["prices"], start=1):
-            db.add(StartupPrice(startup_id=startup.id, step=step, price=price))
-        for n in s["news"]:
-            db.add(News(startup_id=startup.id, turn=n["turn"], text=n["text"]))
+        for position, n in enumerate(s["news"]):
+            db.add(News(startup_id=startup.id, position=position,
+                        price=n["price"], text=n["text"]))
         for i in s["insiders"]:
             db.add(Insider(startup_id=startup.id, turn=i["turn"], text=i["text"]))
     db.commit()

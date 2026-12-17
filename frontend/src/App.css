@@ -1044,14 +1044,112 @@ button:active:not(:disabled),
 
 .news-row-top {
   display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: start;
+  grid-template-columns: 36px 150px minmax(0, 1fr) 260px 36px 36px;
+  align-items: center;
   gap: 8px;
   width: 100%;
 }
 
+.price-edit-row .icon-btn {
+  width: 48px;
+  height: 48px;
+  min-height: 48px;
+  padding: 0;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.news-row-turn {
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.news-row-price {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+
+.news-row-price strong {
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.news-row-price-label {
+  color: var(--muted);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.news-row-price strong,
+.news-row-price input[type="number"] {
+  flex: 0 0 40px;
+  width: 40px;
+  text-align: left;
+  box-sizing: border-box;
+  white-space: nowrap;
+}
+
+.news-row-price input[type="number"] {
+  min-height: 36px;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+/* Стартовая цена P0 */
+/* Стартовая цена P0: по высоте как поле «Название» */
+.price-edit-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.price-edit-row input[type="number"] {
+  width: 140px;
+  height: 48px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  font-size: 1.05rem;
+  box-sizing: border-box;
+  text-align: center;
+}
+
+.price-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 140px;
+  height: 48px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--muted);
+  font-size: 1.05rem;
+  font-weight: 600;
+  box-sizing: border-box;
+  cursor: default;
+  user-select: none;
+}
+
+.price-edit-row .btn.small {
+  height: 48px;
+  min-height: 48px;
+  padding: 0 14px;
+}
+
 .news-row-top input[type="number"] {
-  width: 70px;
+  width: 80px;
 }
 
 .news-row-top .rich-toolbar {
@@ -1062,12 +1160,34 @@ button:active:not(:disabled),
   min-width: 0;
 }
 
+/* right group: price + edit + delete */
+.news-row-actions {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* static display of prices when not in edit mode */
+.price-view {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.price-chip b {
+  color: var(--ink);
+  font-size: 1.05rem;
+}
+
 .news-remove {
   margin-left: auto;
   justify-self: end;
 }
 
-/* Перебиваем глобальный textarea { width: 70px } */
+/* Overriding the global textarea { width: 70px } */
 .editor-array-item--news textarea {
   width: 100%;
   min-height: 90px;
@@ -1081,7 +1201,7 @@ button:active:not(:disabled),
 }
 
 
-/* Подзаголовок и списки */
+/* Subtitle adn lists */
 .news-subheading {
   margin: 0.6em 0 0.3em;
   font-size: 1.12em;
@@ -1298,6 +1418,8 @@ button:active:not(:disabled),
 }
 
 .icon--trash      { --icon: url('/icons/akar-icons--trash-can.svg'); }
+.icon--edit       { --icon: url('/icons/akar-icons--edit.svg'); }
+.icon--edit-done  { --icon: url('/icons/akar-icons--circle-check.svg'); }
 .icon--eye        { --icon: url('/icons/akar-icons--eye.svg'); }
 .icon--eye-closed { --icon: url('/icons/akar-icons--eye-closed.svg'); }
 .icon--image      { --icon: url('/icons/andrsrxn--image-plus.svg'); }
@@ -1307,7 +1429,6 @@ button:active:not(:disabled),
 .icon--ol         { --icon: url('/icons/solar--list-ordered-minimalistic-bold.svg'); }
 .icon--rules      { --icon: url('/icons/game-icons--rule-book.svg'); }
 .icon--host-guide { --icon: url('/icons/iconoven--law-book.svg'); }
-
 
 .rules-trigger-btn .icon {
   width: 18px;

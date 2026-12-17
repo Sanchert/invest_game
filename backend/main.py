@@ -238,21 +238,18 @@ def auth_me(
 
 @app.get("/api/startups")
 def list_startups(db: Session = Depends(get_db), host: dict = Depends(require_host)):
-    # Проверка хоста автоматически происходит в Depends(require_host)
     startups = db.query(models.Startup).all()
     result = []
     for s in startups:
-        prices = db.query(models.StartupPrice).filter_by(startup_id=s.id).order_by(models.StartupPrice.step).all()
-        news = db.query(models.News).filter_by(startup_id=s.id).order_by(models.News.turn).all()
+        news = db.query(models.News).filter_by(startup_id=s.id).order_by(models.News.position).all()
         insiders = db.query(models.Insider).filter_by(startup_id=s.id).order_by(models.Insider.turn).all()
-        
         result.append({
             "slug": s.slug,
             "name": s.name,
             "description": s.description,
-            "prices": [p.price for p in prices],
-            "news": [{"turn": n.turn, "text": n.text} for n in news],
-            "insiders": [{"turn": i.turn, "text": i.text} for i in insiders]
+            "prices": [s.start_price, s.after_description_price],
+            "news": [{"text": n.text, "price": n.price} for n in news],
+            "insiders": [{"turn": i.turn, "text": i.text} for i in insiders],
         })
     return result
 

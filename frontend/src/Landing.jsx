@@ -40,7 +40,7 @@ function HostForm() {
   
   // Загружаем список всех стартапов при старте
   useEffect(() => {
-    request('/startups') // Обратите внимание: без '/api', так как он уже есть в API_BASE
+    request('/startups')
       .then(data => {
         setAvailableStartups(data);
         setSelectedSlugs(data.map(s => s.slug));
@@ -55,7 +55,7 @@ function HostForm() {
   const maxTurnAvailable = useMemo(() => {
     if (selectedSlugs.length === 0) return 0;
     const selected = availableStartups.filter(s => selectedSlugs.includes(s.slug));
-    return Math.max(...selected.map(s => s.prices.length - 1));
+    return Math.max(...selected.map(s => s.news.length + 1));
   }, [selectedSlugs, availableStartups]);
 
   // Следим, чтобы введенное количество ходов не превышало лимит выбранных стартапов
@@ -165,7 +165,7 @@ function HostForm() {
                 onChange={() => toggleStartup(s.slug)} 
               />
               <span>{s.name}</span>
-              <small>{s.prices.length - 1} ходов</small>
+              <small>{s.news.length + 1} ходов</small>
             </label>
           ))}
         </div>
