@@ -46,7 +46,7 @@ function HostForm() {
         setSelectedSlugs(data.map(s => s.slug));
       })
       .catch((err) => {
-        setError('Не удалось загрузить список стартапов');
+        setError(t('errLoadStartups')); // 'Не удалось загрузить список стартапов'/'Failed to load the list of startups'
         console.error(err);
       });
   }, []);
@@ -114,9 +114,7 @@ function HostForm() {
       <p className="muted">{t('hostText')}</p>
       
       {maxTurnAvailable > 0 && (
-        <p className="field-hint">
-          Доступно ходов: {maxTurnAvailable}. Выбрано стартапов: {selectedSlugs.length} из {availableStartups.length}.
-        </p>
+        <p className="field-hint">{t('startupsSelected', {available: maxTurnAvailable, selected: selectedSlugs.length, total: availableStartups.length})}</p>
       )}
 
       <Field id="host-turns" label={t('turns')} inputMode="numeric" value={values.turns}
@@ -136,7 +134,7 @@ function HostForm() {
       {/* --- Список стартапов с чекбоксами --- */}
       <details className="startup-details">
         <summary>
-          Стартапы в игре (выбрано {selectedSlugs.length} из {availableStartups.length})
+          {t('inGameStartups', {selected: selectedSlugs.length, total: availableStartups.length})}
         </summary>
 
         <div className="startup-controls">
@@ -145,14 +143,14 @@ function HostForm() {
             className="btn secondary small" 
             onClick={() => setSelectedSlugs(availableStartups.map(s => s.slug))}
           >
-            Выбрать все
+            {t('selectAll')}
           </button>
           <button 
             type="button" 
             className="btn secondary small" 
             onClick={() => setSelectedSlugs([])}
           >
-            Снять все
+            {t('removeAll')}
           </button>
         </div>
 
@@ -165,7 +163,7 @@ function HostForm() {
                 onChange={() => toggleStartup(s.slug)} 
               />
               <span>{s.name}</span>
-              <small>{s.news.length + 1} ходов</small>
+              <small>{t('availableTurns', {availableTurns: s.news.length + 1})}</small>
             </label>
           ))}
         </div>
@@ -173,7 +171,7 @@ function HostForm() {
 
       {valid && <p className="field-hint">{t('gameLasts', { n: Math.max(1, Math.round(totalSeconds / 60)) })}</p>}
       {error && <p className="error" role="alert">{error}</p>}
-      {selectedSlugs.length === 0 && <p className="error">Выберите хотя бы один стартап.</p>}
+      {selectedSlugs.length === 0 && <p className="error">{t('selectAtLeastOne')}</p>}
       
       <button className="btn primary" disabled={!isFormValid || busy}>{t('createGame')}</button>
     </form>
@@ -213,8 +211,8 @@ export default function Landing() {
             type="button"
             className="rules-trigger-btn"
             onClick={() => setShowRules(true)}
-            title="Как играть"
-            aria-label="Как играть"
+            title={t('rules')}
+            aria-label={t('rules')}
           >
             <span className="icon icon--rules" aria-hidden="true" />
             <span className="rules-btn-label">{t('rules') || 'Как играть'}</span>
@@ -225,11 +223,11 @@ export default function Landing() {
               type="button"
               className="rules-trigger-btn host-guide-btn"
               onClick={() => setShowHostGuide(true)}
-              title="Гайд ведущего"
-              aria-label="Гайд ведущего"
+              title={t('hostGuide')}
+              aria-label={t('hostGuide')}
             >
               <span className="icon icon--host-guide" aria-hidden="true" />
-              <span className="rules-btn-label">Гайд ведущего</span>
+              <span className="rules-btn-label">{t('hostGuide')}</span>
             </button>
           )}
 

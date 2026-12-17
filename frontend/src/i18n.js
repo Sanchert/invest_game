@@ -112,6 +112,16 @@ const en = {
   turnTotal: 'Total for the turn',
   noShares: 'no shares',
   language: 'Language',
+  
+  errImgFormat: 'Unsupported format.',
+  errLoadStartups: 'Failed to load the list of startups.',
+  startupsSelected: 'Turns available: {available}. Startups selected: {selected} out of {total}.',
+  inGameStartups: 'Startups in the game ({selected} out of {total} selected)',
+  selectAll: 'Select all',
+  removeAll: 'Deselect all',
+  availableTurns: '{availableTurns} turns',
+  selectAtLeastOne: 'Please select at least one startup.',
+  hostGuide: 'Host guide',
 };
 
 const ru = {
@@ -220,6 +230,16 @@ const ru = {
   turnTotal: 'Итого за ход',
   noShares: 'нет акций',
   language: 'Язык',
+  
+  errImgFormat: 'Неподдерживаемый формат.',
+  errLoadStartups: 'Не удалось загрузить список стартапов.',
+  startupsSelected: 'Доступно ходов: {available}. Выбрано стартапов: {selected} из {total}.',
+  inGameStartups: 'Стартапы в игре (выбрано {selected} из {total})',
+  selectAll: 'Выбрать все',
+  removeAll: 'Снять все',
+  availableTurns: '{availableTurns} ходов',
+  selectAtLeastOne: 'Выберите хотя бы один стартап.',
+  hostGuide: 'Гайд ведущего',
 };
 
 const dictionaries = { en, ru };
