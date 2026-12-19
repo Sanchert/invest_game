@@ -2,12 +2,12 @@ import { useState } from 'react';
 import { parseBlocks } from './formatNews.js';
 import Lightbox from './Lightbox.jsx';
 
-function NewsImage({ src, caption, zoomable, onOpen }) {
+function NewsImage({ src, caption, zoomable, brief, onOpen }) {
   const [failed, setFailed] = useState(false);
 
   if (failed) {
     return (
-      <figure className="news-figure">
+      <figure className={`news-figure ${brief ? 'news-figure--brief' : ''}`}>
         <div className="news-image-fallback">
           {caption || src.replace(/^media\//, '')}
         </div>
@@ -17,12 +17,12 @@ function NewsImage({ src, caption, zoomable, onOpen }) {
   }
 
   return (
-    <figure className="news-figure">
+    <figure className={`news-figure ${brief ? 'news-figure--brief' : ''}`}>
       <img
         src={`/${src}`}
         alt={caption || 'Изображение'}
-        loading="lazy"
-        className={zoomable ? 'is-zoomable' : ''}
+        loading={zoomable ? 'lazy' : 'eager'}
+        className={`${zoomable ? 'is-zoomable' : ''} ${brief ? 'news-image--brief' : ''}`.trim()}
         onClick={() => zoomable && onOpen({ src: `/${src}`, alt: caption || 'Изображение' })}
         onError={() => setFailed(true)}
       />

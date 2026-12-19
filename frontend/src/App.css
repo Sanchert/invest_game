@@ -1457,3 +1457,12 @@ button:active:not(:disabled),
     border-radius: 50%;
   }
 }
+
+.news-pause {
+  height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  pointer-events: none;
+}

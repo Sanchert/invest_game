@@ -340,6 +340,7 @@ function TurnView({ code, token, board, me, setMe, run, refreshMe, trader }) {
   });
   
   const confirmTimer = useRef();
+  const tabsRef = useRef(null);
   // Блокируем торговлю, если игрок уже готов ИЛИ если идет отправка на сервер
   const locked = me.ready || busy; 
   
@@ -348,16 +349,36 @@ function TurnView({ code, token, board, me, setMe, run, refreshMe, trader }) {
   const earlier = me.insiders.filter((i) => i.turn < board.turn_no);
   const done = board.teams.filter((x) => x.ready).length;
 
+  const scrollToTabs = () => {
+    const el = tabsRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const top = Math.max(0, window.scrollY + rect.top - 8);
+    window.scrollTo(0, top);
+  };
+
   useEffect(() => {
     sessionStorage.setItem(`turn_tab_${code}`, String(tab));
   }, [tab, code]);
 
-  const goTo = (index) => setTab(index);
-
+  const goTo = (index) => {
+    setTab(index);
+    scrollToTabs();
+  }
   const swipeHandlers = useSwipeable({
-    onSwipedLeft: () => { if (tab === 0) setTab(1); },
-    onSwipedRight: () => { if (tab === 1) setTab(0); },
-    preventScrollOnSwipe: false, // Разрешаем вертикальный скролл
+    onSwipedLeft: () => {
+      if (tab === 0) {
+        setTab(1);
+        scrollToTabs();
+      }
+    },
+    onSwipedRight: () => {
+      if (tab === 1) {
+        setTab(0);
+        scrollToTabs();
+      }
+    },
+    preventScrollOnSwipe: false,
     trackMouse: false,
   });
 
@@ -406,7 +427,7 @@ function TurnView({ code, token, board, me, setMe, run, refreshMe, trader }) {
 
   return (
     <>
-      <div className="tabs" role="tablist">
+      <div className="tabs" role="tablist" ref={tabsRef}>
         <button role="tab" id="tab-news" aria-controls="page-news" aria-selected={tab === 0}
           className="tab" onClick={() => goTo(0)}>{t('tabNews')}</button>
         <button role="tab" id="tab-trade" aria-controls="page-trade" aria-selected={tab === 1}

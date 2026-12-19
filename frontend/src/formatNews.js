@@ -2,7 +2,7 @@ const UL_ITEM_RE = /^\s*-\s+(.+)$/;
 const OL_ITEM_RE = /^\s*(\d+)[.)]\s+(.+)$/;
 const UNKNOWN_TAG_RE = /^\s*\[([a-zA-Zа-яА-Я0-9_-]+)\]/;
 
-const ALLOWED_TAGS = new Set(['title', 'sub', 'img', 'ul', 'ol']);
+const ALLOWED_TAGS = new Set(['title', 'sub', 'img', 'ul', 'ol', 'pause']);
 
 export function parseBlocks(text) {
   if (!text) return [];
@@ -47,7 +47,6 @@ export function parseBlocks(text) {
     }
 
     if (list) {
-      // Пустые строки внутри [ul]/[ol] игнорируем — список не закрывается
       if (line.trim() === '') continue;
 
       if (list.type === 'ul') {
@@ -64,7 +63,6 @@ export function parseBlocks(text) {
         }
       }
 
-      // Не пункт списка — закрываем список и обрабатываем строку как обычную
       flushList();
     }
 
@@ -84,12 +82,25 @@ export function parseBlocks(text) {
       continue;
     }
 
+    if (/^\s*\[pause\]\s*$/i.test(line)) {
+      flushAll();
+      blocks.push({ type: 'pause' });
+      continue;
+    }
+
     const img = line.match(/^\[img\]\s*(\S+)(?:\s*\|\s*(.*))?$/i);
     if (img) {
       flushAll();
       const src = img[1].trim();
       if (src.startsWith('media/')) {
-        blocks.push({ type: 'image', src, caption: (img[2] || '').trim() });
+        let caption = (img[2] || '').trim();
+        let brief = false;
+        const briefMatch = caption.match(/^!brief\b\s*(.*)$/i);
+        if (briefMatch) {
+          brief = true;
+          caption = briefMatch[1].trim();
+        }
+        blocks.push({ type: 'image', src, caption, brief });
       } else {
         para.push(line);
       }
@@ -179,8 +190,10 @@ export function getNewsStats(text) {
 
   for (const b of blocks) {
     if (b.type === 'image') {
-      images += 1;
-      words += countWords(b.caption);
+      if (!b.brief) {
+        images += 1;
+        words += countWords(b.caption);
+      }
     } else if (b.type === 'list') {
       for (const item of b.items) words += countWords(item.text);
     } else if (b.type === 'heading' || b.type === 'subheading' || b.type === 'paragraph') {
