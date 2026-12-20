@@ -13,8 +13,8 @@
   --radius: 14px;
   font-family: "Avenir Next", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 
-  --card-width: 34vw;   /* Ширина карточки */
-  --card-gap: 2vw;      /* Отступ между карточками */
+  --card-width: 60vw;   /* Ширина карточки */
+  --card-gap: 3vw;      /* Отступ между карточками */
   --card-step: calc(var(--card-width) + var(--card-gap));
 
 }
@@ -358,7 +358,7 @@ button, input, select, textarea { font: inherit; }
 /* ---------- prices ---------- */
 :root { --up: #00857F; --down: #C93B3B; }
 .price-tag { display: flex; align-items: baseline; gap: .4em; }
-.price-tag span { font-size: .85em; opacity: .7; }
+.price-tag span { font-size: 1.5em; opacity: .7; }
 .price-tag strong { font-size: 1.5em; font-weight: 800; color: var(--ink); }
 .startup-head, .ticket-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1em; }
 .price-list li { display: flex; justify-content: space-between; align-items: center; gap: 1em; padding: 10px 0 10px 12px;
