@@ -129,16 +129,14 @@ function Lobby({ board }) {
   );
 }
 
-const FIRST_HOLD_MS = 4000;
-const PAGE_HOLD_MS = 3000;
-const PAGE_SCROLL_MS = 1200;
 const SLIDE_MS = 1200;
-// Сколько миллисекунд давать на одно слово (400мс = комфортный темп для презентации)
-const MS_PER_WORD = 250; 
-// Базовое время на осмотр заголовка и цены (перед началом чтения)
-const BASE_HOLD_MS = 1200;
-const BRIEF_HOLD_MS = 800;
-const IMAGE_HOLD_MS = 1500;
+const FIRST_HOLD_MS  = 4000; // пауза на первом экране карточки
+const PAGE_HOLD_MS   = 3000; // минимальная пауза на любом экране
+const PAGE_SCROLL_MS = 800;  // длительность одного плавного скролла
+const BASE_HOLD_MS   = 1000; // база на «осмотр» экрана
+const MS_PER_WORD    = 250;  // скорость чтения (~240 слов/мин)
+const IMAGE_HOLD_MS  = 1500; // добавка на одну полностью видимую картинку
+const BRIEF_HOLD_MS  = 800;  // пауза, если на экране нет «читаемого» контента
 
 function pageCount(el) {
   const view = el.clientHeight;

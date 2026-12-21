@@ -94,6 +94,213 @@ export default function ContentEditor({ onRefresh }) {
     else delete newsRefs.current[key];
   };
 
+  const getTextarea = (target) => {
+    if (!target) return null;
+    if (target.kind === 'description') return descRef.current;
+    if (target.kind === 'news') return newsRefs.current[target.key];
+    return null;
+  };
+
+  const updateTextarea = (target, result) => {
+    if (!result || !target) return;
+
+    if (target.kind === 'description') {
+      handleChange('description', result.value);
+      requestAnimationFrame(() => {
+        const ta = descRef.current;
+        if (ta) {
+          ta.focus();
+          ta.setSelectionRange(result.cursor, result.cursor);
+        }
+      });
+      return;
+    }
+
+    if (target.kind === 'news') {
+      const idx = form.news.findIndex((n) => n._key === target.key);
+      if (idx === -1) return;
+      updateArrayItem('news', idx, 'text', result.value);
+      requestAnimationFrame(() => {
+        const ta = newsRefs.current[target.key];
+        if (ta) {
+          ta.focus();
+          ta.setSelectionRange(result.cursor, result.cursor);
+        }
+      });
+    }
+  };
+
+  const applyLineTag = (textarea, tag) => {
+    const value = textarea.value;
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+
+    const lines = value.split('\n');
+    const lineStarts = [];
+    let pos = 0;
+    for (let i = 0; i < lines.length; i++) {
+      lineStarts.push(pos);
+      pos += lines[i].length + 1;
+    }
+
+    let firstLine = -1;
+    let lastLine = -1;
+    for (let i = 0; i < lines.length; i++) {
+      const lineStart = lineStarts[i];
+      const lineEnd = lineStart + lines[i].length;
+      if (start <= lineEnd && end >= lineStart) {
+        if (firstLine === -1) firstLine = i;
+        lastLine = i;
+      }
+    }
+    if (firstLine === -1) {
+      firstLine = lines.length - 1;
+      lastLine = lines.length - 1;
+    }
+
+    const newLines = [...lines];
+    let changed = false;
+
+    for (let i = firstLine; i <= lastLine; i++) {
+      const line = newLines[i];
+      const trimmedStart = line.trimStart();
+      if (trimmedStart.startsWith(`[${tag}]`)) continue;
+
+      if (line.trim() === '') {
+        if (firstLine === lastLine && i === firstLine) {
+          newLines[i] = `[${tag}] `;
+          changed = true;
+        }
+        continue;
+      }
+
+      newLines[i] = `[${tag}] ${line}`;
+      changed = true;
+    }
+
+    if (!changed) {
+      return { value, cursor: start };
+    }
+
+    const newValue = newLines.join('\n');
+
+    let newCursor;
+    if (start === end) {
+      const cursorLine = lines.findIndex((l, idx) =>
+        start >= lineStarts[idx] && start <= lineStarts[idx] + l.length
+      );
+      if (cursorLine >= firstLine && cursorLine <= lastLine) {
+        const added = newLines[cursorLine].length - lines[cursorLine].length;
+        newCursor = start + added;
+      } else {
+        newCursor = start;
+      }
+    } else {
+      const addedInFirst = newLines[firstLine].length - lines[firstLine].length;
+      newCursor = start + addedInFirst;
+    }
+
+    return { value: newValue, cursor: newCursor };
+  };
+
+  const applyListTag = (textarea, ordered) => {
+    const value = textarea.value;
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const listTag = ordered ? 'ol' : 'ul';
+    const templateItems = ordered ? '1. Пункт 1\n2. Пункт 2' : '- Пункт 1\n- Пункт 2';
+    const template = `[${listTag}]\n${templateItems}\n[/${listTag}]`;
+
+    if (start === end) {
+      const before = value.slice(0, start);
+      const lastNewline = before.lastIndexOf('\n');
+      const isAtLineStart = start === lastNewline + 1;
+      const prefix = isAtLineStart ? '' : '\n';
+      const inserted = `${prefix}${template}\n`;
+      const newValue = value.slice(0, start) + inserted + value.slice(end);
+      const afterListStart = start + prefix.length + `[${listTag}]\n`.length;
+      const afterFirstBullet = afterListStart + (ordered ? '1. ' : '- ').length;
+      return { value: newValue, cursor: afterFirstBullet };
+    }
+
+    const lines = value.split('\n');
+    const lineStarts = [];
+    let pos = 0;
+    for (let i = 0; i < lines.length; i++) {
+      lineStarts.push(pos);
+      pos += lines[i].length + 1;
+    }
+
+    let firstLine = -1;
+    let lastLine = -1;
+    for (let i = 0; i < lines.length; i++) {
+      const lineStart = lineStarts[i];
+      const lineEnd = lineStart + lines[i].length;
+      if (start <= lineEnd && end >= lineStart) {
+        if (firstLine === -1) firstLine = i;
+        lastLine = i;
+      }
+    }
+    if (firstLine === -1) {
+      firstLine = lines.length - 1;
+      lastLine = lines.length - 1;
+    }
+
+    const items = [];
+    for (let i = firstLine; i <= lastLine; i++) {
+      const trimmed = lines[i].trim();
+      if (trimmed) items.push(trimmed);
+    }
+
+    if (items.length === 0) {
+      const newValue = value.slice(0, start) + `${template}\n` + value.slice(end);
+      const afterListStart = start + `[${listTag}]\n`.length;
+      const afterFirstBullet = afterListStart + (ordered ? '1. ' : '- ').length;
+      return { value: newValue, cursor: afterFirstBullet };
+    }
+
+    const listLines = items.map((item, idx) =>
+      ordered ? `${idx + 1}. ${item}` : `- ${item}`
+    );
+    const listBlock = `[${listTag}]\n${listLines.join('\n')}\n[/${listTag}]`;
+
+    const beforeLines = lines.slice(0, firstLine);
+    const afterLines = lines.slice(lastLine + 1);
+    const newLines = [...beforeLines, ...listBlock.split('\n'), ...afterLines];
+    const newValue = newLines.join('\n');
+
+    let newCursor = 0;
+    for (let i = 0; i < firstLine; i++) {
+      newCursor += lines[i].length + 1;
+    }
+
+    return { value: newValue, cursor: newCursor };
+  };
+
+  const insertTitle = (target) => {
+    const ta = getTextarea(target);
+    if (!ta) return;
+    updateTextarea(target, applyLineTag(ta, 'title'));
+  };
+
+  const insertSub = (target) => {
+    const ta = getTextarea(target);
+    if (!ta) return;
+    updateTextarea(target, applyLineTag(ta, 'sub'));
+  };
+
+  const insertUl = (target) => {
+    const ta = getTextarea(target);
+    if (!ta) return;
+    updateTextarea(target, applyListTag(ta, false));
+  };
+
+  const insertOl = (target) => {
+    const ta = getTextarea(target);
+    if (!ta) return;
+    updateTextarea(target, applyListTag(ta, true));
+  };
+
   const insertSnippet = (snippet, target = lastFocused.current) => {
     if (!form) return;
 
@@ -315,18 +522,13 @@ export default function ContentEditor({ onRefresh }) {
     `;
   };
 
-  const toolbar = (target) => (
+    const toolbar = (target) => (
     <div className="rich-toolbar">
-      <IconButton icon="h1" label="Вставить заголовок [title]"
-        onClick={() => insertSnippet('\n[title] Заголовок\n', target)} />
-      <IconButton icon="h2" label="Вставить подзаголовок [sub]"
-        onClick={() => insertSnippet('\n[sub] Подзаголовок\n', target)} />
-      <IconButton icon="image" label="Загрузить картинку [img]"
-        onClick={() => openImagePicker(target)} />
-      <IconButton icon="ul" label="Вставить маркированный список [ul]"
-        onClick={() => insertSnippet('\n[ul]\n- Пункт 1\n- Пункт 2\n[/ul]\n', target)} />
-      <IconButton icon="ol" label="Вставить нумерованный список [ol]"
-        onClick={() => insertSnippet('\n[ol]\n1. Пункт 1\n2. Пункт 2\n[/ol]\n', target)} />
+      <IconButton icon="h1"    label="Заголовок [title] (к строкам выделения)"  onClick={() => insertTitle(target)} />
+      <IconButton icon="h2"    label="Подзаголовок [sub] (к строкам выделения)" onClick={() => insertSub(target)} />
+      <IconButton icon="image" label="Загрузить картинку [img]"  onClick={() => openImagePicker(target)} />
+      <IconButton icon="ul"    label="Маркированный список [ul]" onClick={() => insertUl(target)} />
+      <IconButton icon="ol"    label="Нумерованный список [ol]"  onClick={() => insertOl(target)} />
     </div>
   );
 
@@ -428,9 +630,12 @@ export default function ContentEditor({ onRefresh }) {
                 )}
               </>
             ) : (
-              <div className="editor-preview">
-                <NewsBlocks text={form.description} zoomable={false} />
-              </div>
+              <details className="editor-preview-details">
+                <summary>Предпросмотр</summary>
+                <div className="editor-preview">
+                  <NewsBlocks text={form.description} zoomable={false} />
+                </div>
+              </details>
             )}
           </div>
 
@@ -492,9 +697,12 @@ export default function ContentEditor({ onRefresh }) {
                             )}
                           </>
                         ) : (
-                          <div className="editor-preview">
-                            <NewsBlocks text={n.text} zoomable={false} />
-                          </div>
+                          <details className="editor-preview-details">
+                            <summary>Предпросмотр</summary>
+                            <div className="editor-preview">
+                              <NewsBlocks text={n.text} zoomable={false} />
+                            </div>
+                          </details>
                         )}
                       </div>
                     )}
