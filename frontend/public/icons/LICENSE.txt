@@ -1,0 +1,48 @@
+Third-Party Licenses
+====================
+
+--- Icons from game-icons.net ---
+License: CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/)
+Icon: game-icons:rule-book
+Source: https://game-icons.net
+Author: Game-icons.net contributors (see https://game-icons.net)
+Here: frontend/public/icons/game-icons--rule-book.svg
+No changes were made to these icons.
+
+
+--- Icons from Solar Icon Set ---
+License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+Icon: solar:list-ordered-minimalistic-bold
+Icon: solar:list-unordered-minimalistic-outline
+Source: https://github.com/480-Design/Solar-Icon-Set
+Author: 480 Design (https://480.design)
+Here: frontend/public/icons/solar--list-ordered-minimalistic-bold.svg
+Here: frontend/public/icons/solar--list-unordered-minimalistic-outline.svg
+No changes were made to these icons.
+
+
+--- Other icons (MIT) ---
+License: MIT
+Copyright (c) respective authors (see THIRD_PARTY_LICENSES.txt).
+The full text of the MIT license can be found in the THIRD_PARTY_LICENSES.txt file.
+
+Icon sets covered:
+  - Akar Icons
+    Author: Arturo Wibawa
+    Source: https://github.com/artcoholic/akar-icons
+    Files: frontend/public/icons/akar-icons--*.svg
+
+  - andrsrxn
+    Author: Andrés Raxón
+    Source: https://github.com/andrsrxn/icons
+    Files: frontend/public/icons/andrsrxn--image-plus.svg
+
+  - Iconoven
+    Author: Appic Marketing
+    Source: https://iconoven.com/icons
+    Files: frontend/public/icons/iconoven--law-book.svg
+
+  - Microsoft Fluent UI System Icons
+    Author: Microsoft Corporation
+    Source: https://github.com/microsoft/fluentui-system-icons
+    Files: frontend/public/icons/fluent--*.svg

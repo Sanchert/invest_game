@@ -131,9 +131,9 @@ def validate_pack(pack) -> list:
     """Validate a content pack and return the list of startup dicts.
 
     {"startups": [{"slug", "name", "description",
-                   "prices": [10, 41, 86, 9],            # P1..P(L+1), whole numbers
-                   "news":     [{"turn": 2, "text": "..."}],   # turns 2..L
-                   "insiders": [{"turn": 1, "text": "..."}]}]} # turns 1..L
+                   "prices": [P0, P1],                         # start, after description
+                   "news":     [{"text": "...", "price": 86}], # turns 2..L, ordered
+                   "insiders": [{"turn": 2, "text": "..."}]}]} # turns 2..L
     """
     if not isinstance(pack, dict) or not isinstance(pack.get("startups"), list):
         raise ValueError('pack must be {"startups": [...]}')
@@ -155,31 +155,53 @@ def validate_pack(pack) -> list:
         for field in ("name", "description"):
             if not isinstance(s.get(field), str) or not s[field].strip():
                 raise ValueError(f"{where}: {field} is required")
+
         prices = s.get("prices")
-        if not isinstance(prices, list) or len(prices) < 2:
-            raise ValueError(f"{where}: prices needs at least 2 values (start and end price)")
+        if not isinstance(prices, list) or len(prices) != 2:
+            raise ValueError(f"{where}: prices must be exactly 2 values (start and after description)")
         for n, price in enumerate(prices, start=1):
             if not _whole(price) or price < 0:
                 raise ValueError(f"{where}, price {n}: must be a whole number >= 0")
         if prices[0] < 1:
             raise ValueError(f"{where}: the first price must be at least 1")
-        last_turn = len(prices) - 1
-        for kind, first in (("news", 2), ("insiders", 1)):
-            for item in s.get(kind, []):
-                if (not isinstance(item, dict) or not isinstance(item.get("text"), str)
-                        or not item["text"].strip()):
-                    raise ValueError(f"{where}: every {kind} item needs text")
-                turn = item.get("turn")
-                if not _whole(turn) or not first <= turn <= last_turn:
-                    raise ValueError(
-                        f"{where}: {kind} turn must be between {first} and {last_turn}")
+
+        news = s.get("news", [])
+        if not isinstance(news, list):
+            raise ValueError(f"{where}: news must be a list")
+        clean_news = []
+        for j, item in enumerate(news):
+            if not isinstance(item, dict):
+                raise ValueError(f"{where}, news[{j}]: must be an object")
+            text = item.get("text")
+            if not isinstance(text, str):
+                raise ValueError(f"{where}, news[{j}]: text must be a string")
+            price = item.get("price")
+            if not _whole(price) or price < 0:
+                raise ValueError(f"{where}, news[{j}]: price must be a whole number >= 0")
+            clean_news.append({"text": text.strip(), "price": price})
+
+        last_turn = len(clean_news) + 1
+
+        insiders = s.get("insiders", [])
+        if not isinstance(insiders, list):
+            raise ValueError(f"{where}: insiders must be a list")
+        clean_insiders = []
+        for j, item in enumerate(insiders):
+            if (not isinstance(item, dict) or not isinstance(item.get("text"), str)
+                    or not item["text"].strip()):
+                raise ValueError(f"{where}, insiders[{j}]: needs text")
+            turn = item.get("turn")
+            if not _whole(turn) or not 2 <= turn <= last_turn:
+                raise ValueError(
+                    f"{where}, insiders[{j}]: turn must be between 2 and {last_turn}")
+            clean_insiders.append({"turn": turn, "text": item["text"].strip()})
+
         out.append({
             "slug": slug,
             "name": s["name"].strip(),
             "description": s["description"].strip(),
             "prices": list(prices),
-            "news": [{"turn": n["turn"], "text": n["text"].strip()} for n in s.get("news", [])],
-            "insiders": [{"turn": n["turn"], "text": n["text"].strip()}
-                         for n in s.get("insiders", [])],
+            "news": clean_news,
+            "insiders": clean_insiders,
         })
     return out

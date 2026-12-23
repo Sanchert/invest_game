@@ -85,9 +85,9 @@ def build_board(db: Session, game: Game) -> BoardOut:
 
     news_by_startup: dict = {}
     if phase == Phase.TURN and game.turn_no >= 2 and info:
+        pos = game.turn_no - 2
         for n in db.execute(select(News).where(
-                News.turn == game.turn_no, News.startup_id.in_(list(info)))
-                .order_by(News.id)).scalars():
+                News.position == pos, News.startup_id.in_(list(info)))).scalars():
             news_by_startup.setdefault(n.startup_id, []).append(n.text)
 
     startups = []

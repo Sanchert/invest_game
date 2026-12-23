@@ -6,7 +6,7 @@ import {
 import { useGameStream } from './hooks/useGameStream.js';
 import { PHASE } from './constants.js';
 import JoinForm from './JoinForm.jsx';
-import PriceList from './PriceList.jsx';
+import NewsBlocks from './NewsBlocks.jsx';
 import { useSwipeable } from 'react-swipeable';
 import PriceChart from './PriceChart.jsx';
 import { t, useT } from './strings.js';
@@ -25,11 +25,10 @@ export default function Player({ code }) {
     return (
       <div className="phone">
         <div className="phone-pad">
-          {/* Шапка мобильной версии */}
           <div className="phone-header">
             <h1 className="phone-title">{t('appName')}</h1>
-            <button type="button" 
-              className="rules-trigger-btn mobile-icon" 
+            <button type="button"
+              className="rules-trigger-btn mobile-icon"
               onClick={() => setShowRules(true)}
               title={t('rules') || 'Правила'}>
               ?
@@ -37,7 +36,6 @@ export default function Player({ code }) {
           </div>
           <JoinForm fixedCode={code} onJoined={(_room, s) => setSession(s)} />
         </div>
-        {/* Модалка должна быть и здесь */}
         <RulesModal isOpen={showRules} onClose={() => setShowRules(false)} />
       </div>
     );
@@ -57,70 +55,73 @@ function Game({ code, token, onLost }) {
   const t = useT();
   const pausedRef = useRef(false);
 
+  // Stable onLost for use in effects/callbacks
+  const onLostRef = useRef(onLost);
+  onLostRef.current = onLost;
+
   const [board, setBoard] = useState(null);
   const [me, setMe] = useState(null);
   const [boardError, setBoardError] = useState(null);
   const [toast, setToast] = useState('');
   const toastTimer = useRef();
 
-  // 1. Обновление данных (вызывается по SSE или при монтировании)
+  // Reset local data before the parent unmounts Game.
+  // Without this, there could be a frame with partially stale board/me data (leading to a render crash).
+  const lost = useCallback(() => {
+    setBoard(null);
+    setMe(null);
+    onLostRef.current?.();
+  }, []);
+
   const refresh = useCallback(async () => {
+    let boardData = null;
     try {
-      const newBoard = await api.board(code);
-      setBoard(newBoard);
+      boardData = await api.board(code);
+      setBoard(boardData);
       setBoardError(null);
     } catch (err) {
       setBoardError(err);
     }
 
-    if (!pausedRef.current) {
+    // In the TURN phase, we do not overwrite 'me' until the user has finished entering their trades.
+    // In all other phases (LOBBY, RESULTS, FINISHED), we always update it,
+    // even if pausedRef.current is true (i.e., trading is no longer active).
+    const trading = boardData?.phase === PHASE.TURN && pausedRef.current;
+    if (!trading) {
       try {
         const newMe = await api.me(code, token);
         setMe(newMe);
       } catch (err) {
-        // Если игра удалена (404) или токен окончательно протух (401) — выкидываем
-        if (err.status === 401 || err.status === 404) {
-          onLost();
-        }
+        if (err.status === 401 || err.status === 404) lost();
       }
     }
-  }, [code, token, onLost]);
+  }, [code, token, lost]);
 
   useGameStream(code, refresh);
 
-  // 2. Первичная загрузка
   useEffect(() => {
     refresh();
   }, [refresh]);
 
-  // 3. Фоновый Heartbeat (раз в 10 секунд), чтобы сервер не удалял из лобби
+  // Background heartbeat every 10 seconds. If a 401/404 error occurs, the session is considered lost;
+  // redirect to JoinForm (otherwise, the app ends up in a "stuck" state, with a flood of 401 errors in the log).
   useEffect(() => {
     const pingServer = async () => {
-      // Отправляем только если вкладка активна, чтобы не тратить трафик
-      if (document.visibilityState === 'visible') {
-        try {
-          await api.me(code, token);
-        } catch (err) {
-          // Если сервер говорит 401, значит игрока уже удалили
-          if (err.status === 401 || err.status === 404) {
-             // Не вызываем onLost здесь, чтобы не было двойного срабатывания,
-             // просто ждем, когда сработает основной refresh
-          }
-        }
+      if (document.visibilityState !== 'visible') return;
+      try {
+        await api.me(code, token);
+      } catch (err) {
+        if (err.status === 401 || err.status === 404) lost();
       }
     };
-
     pingServer();
     const intervalId = setInterval(pingServer, 10000);
-
     return () => clearInterval(intervalId);
-  }, [code, token]);
+  }, [code, token, lost]);
 
   useEffect(() => {
     const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        refresh();
-      }
+      if (document.visibilityState === 'visible') refresh();
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
@@ -136,7 +137,7 @@ function Game({ code, token, onLost }) {
     try {
       return await action();
     } catch (err) {
-      if (err.status === 401 || err.status === 404) onLost();
+      if (err.status === 401 || err.status === 404) lost();
       else if (err.code === NETWORK_ERROR) flash(t('connectionLost'));
       else flash(err.message);
       return null;
@@ -165,8 +166,7 @@ function Game({ code, token, onLost }) {
 
 function GameBody({ code, token, board, me, setMe, run, refreshMe, pausedRef, boardError }) {
   const t = useT();
-  // Prices at which this turn's trades happen (null when a startup cannot be traded).
-  const prices = useMemo(() => Object.fromEntries(board.startups.map((s) => [
+  const prices = useMemo(() => Object.fromEntries((board.startups ?? []).map((s) => [
     s.id, board.phase === PHASE.TURN && s.open ? s.price : null,
   ])), [board]);
   const trader = useTrader({
@@ -204,14 +204,16 @@ function PhoneHeader({ board, me }) {
     <header className="p-head">
       <div className="p-head-row">
         <div>
-          <p className="p-team">{me.name}</p>
+          <p className="p-team">{me?.name ?? ''}</p>
           <p className="p-phase">
             {label}{timed && left !== null && <> · <span className="tnum">{formatClock(left)}</span></>}
           </p>
         </div>
         <div className="p-cash">
-          <span className="tnum p-cash-value">{me.cash}</span>
-          <span className="p-cash-label">{t('cash')} · {t('capital')} <span className="tnum">{me.capital}</span></span>
+          <span className="tnum p-cash-value">{me?.cash ?? 0}</span>
+          <span className="p-cash-label">
+            {t('cash')} · {t('capital')} <span className="tnum">{me?.capital ?? 0}</span>
+          </span>
         </div>
       </div>
       {timed && <div className="timebar"><i className={urgent ? 'urgent' : ''} style={{ width: `${pct}%` }} /></div>}
@@ -238,7 +240,8 @@ function LobbyView({ code, token, board, me, run, refreshMe }) {
     }
   };
   let status = t('waitingReady');
-  if (board.teams.length < board.min_teams) status = t('needTeams', { n: board.min_teams });
+  const teams = board.teams ?? [];
+  if (teams.length < board.min_teams) status = t('needTeams', { n: board.min_teams });
   return (
     <section className="stack">
       <div className="panel">
@@ -247,7 +250,7 @@ function LobbyView({ code, token, board, me, run, refreshMe }) {
       <div className="panel">
         <h2>{t('teamsJoined')}</h2>
         <ul className="team-list">
-          {board.teams.map((team) => (
+          {teams.map((team) => (
             <li key={team.id} className={team.ready ? 'is-ready' : ''}>
               <span>{team.name}</span>
               <span className="tag">{team.ready ? t('ready') : t('waiting')}</span>
@@ -263,7 +266,6 @@ function LobbyView({ code, token, board, me, run, refreshMe }) {
   );
 }
 
-/** One startup in the news tab: the full text, with room for more. */
 function NewsCard({ startup, index, turnNo }) {
   const t = useT();
   const body = turnNo === 1 ? startup.description : (startup.news ?? startup.description);
@@ -274,15 +276,19 @@ function NewsCard({ startup, index, turnNo }) {
         <h3>{startup.name}</h3>
         {!startup.open && <span className="tag">{t('closed')}</span>}
       </div>
-      <p className="ticket-body">{startup.open ? body : t('closedText')}</p>
+      <div className="ticket-body">
+        {startup.open ? <NewsBlocks text={body} zoomable /> : <p>{t('closedText')}</p>}
+      </div>
       {turnNo > 1 && startup.open && startup.news && (
-        <details className="about"><summary>{t('about')}</summary><p>{startup.description}</p></details>
+        <details className="about">
+          <summary>{t('about')}</summary>
+          <NewsBlocks text={startup.description} zoomable />
+        </details>
       )}
     </article>
   );
 }
 
-/** One startup in the trading tab: only what is needed to trade. */
 function TradeCard({ startup, index, shares, cash, locked, onTap }) {
   const t = useT();
   const price = startup.price;
@@ -333,26 +339,42 @@ function TurnView({ code, token, board, me, setMe, run, refreshMe, trader }) {
     const saved = sessionStorage.getItem(`turn_tab_${code}`);
     return saved ? parseInt(saved, 10) : 0;
   });
-  
+
   const confirmTimer = useRef();
-  // Блокируем торговлю, если игрок уже готов ИЛИ если идет отправка на сервер
-  const locked = me.ready || busy; 
-  
-  const colorOf = (startupId) => startupColor(board.startups.findIndex((s) => s.id === startupId));
-  const thisTurn = me.insiders.filter((i) => i.turn === board.turn_no);
-  const earlier = me.insiders.filter((i) => i.turn < board.turn_no);
-  const done = board.teams.filter((x) => x.ready).length;
+  const tabsRef = useRef(null);
+  const locked = me.ready || busy;
+
+  const startups = board.startups ?? [];
+  const teams = board.teams ?? [];
+  const insiders = me.insiders ?? [];
+  const owned = me.owned ?? {};
+
+  const colorOf = (startupId) => startupColor(startups.findIndex((s) => s.id === startupId));
+  const thisTurn = insiders.filter((i) => i.turn === board.turn_no);
+  const earlier = insiders.filter((i) => i.turn < board.turn_no);
+  const done = teams.filter((x) => x.ready).length;
+
+  const scrollToTabs = () => {
+    const el = tabsRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const top = Math.max(0, window.scrollY + rect.top - 8);
+    window.scrollTo(0, top);
+  };
 
   useEffect(() => {
     sessionStorage.setItem(`turn_tab_${code}`, String(tab));
   }, [tab, code]);
 
-  const goTo = (index) => setTab(index);
+  const goTo = (index) => {
+    setTab(index);
+    scrollToTabs();
+  };
 
   const swipeHandlers = useSwipeable({
-    onSwipedLeft: () => { if (tab === 0) setTab(1); },
-    onSwipedRight: () => { if (tab === 1) setTab(0); },
-    preventScrollOnSwipe: false, // Разрешаем вертикальный скролл
+    onSwipedLeft: () => { if (tab === 0) { setTab(1); scrollToTabs(); } },
+    onSwipedRight: () => { if (tab === 1) { setTab(0); scrollToTabs(); } },
+    preventScrollOnSwipe: false,
     trackMouse: false,
   });
 
@@ -360,17 +382,14 @@ function TurnView({ code, token, board, me, setMe, run, refreshMe, trader }) {
     setBusy(true);
     try {
       const tradeSuccess = await trader.flushAll();
-      
       if (tradeSuccess) {
         const result = await run(() => api.insider(code, token));
         if (result) setMe(result.me);
       }
     } catch (err) {
-      console.error("Ошибка покупки инсайда", err);
+      console.error('Ошибка покупки инсайда', err);
     } finally {
-      // Если была ошибка, refreshMe() сбросит некорректный локальный баланс 
-      // и вернет реальные данные с сервера.
-      await refreshMe(); 
+      await refreshMe();
       setBusy(false);
     }
   };
@@ -382,16 +401,14 @@ function TurnView({ code, token, board, me, setMe, run, refreshMe, trader }) {
       confirmTimer.current = setTimeout(() => setConfirming(false), 4000);
       return;
     }
-    
     setBusy(true);
     try {
       const tradeSuccess = await trader.flushAll();
-      
       if (tradeSuccess) {
         await run(() => api.ready(code, token));
       }
     } catch (err) {
-      console.error("Ошибка при завершении хода", err);
+      console.error('Ошибка при завершении хода', err);
     } finally {
       await refreshMe();
       setBusy(false);
@@ -401,19 +418,19 @@ function TurnView({ code, token, board, me, setMe, run, refreshMe, trader }) {
 
   return (
     <>
-      <div className="tabs" role="tablist">
+      <div className="tabs" role="tablist" ref={tabsRef}>
         <button role="tab" id="tab-news" aria-controls="page-news" aria-selected={tab === 0}
           className="tab" onClick={() => goTo(0)}>{t('tabNews')}</button>
         <button role="tab" id="tab-trade" aria-controls="page-trade" aria-selected={tab === 1}
           className="tab" onClick={() => goTo(1)}>{t('tabTrade')}</button>
       </div>
 
-       <div className="pager" {...swipeHandlers}>
-        <div 
-          className="pager-inner" 
-          style={{ 
+      <div className="pager" {...swipeHandlers}>
+        <div
+          className="pager-inner"
+          style={{
             transform: `translateX(-${tab * 100}%)`,
-            transition: 'transform 0.3s cubic-bezier(0.25, 1, 0.5, 1)'
+            transition: 'transform 0.3s cubic-bezier(0.25, 1, 0.5, 1)',
           }}
         >
           <section className="page" id="page-news" role="tabpanel" aria-labelledby="tab-news">
@@ -443,14 +460,14 @@ function TurnView({ code, token, board, me, setMe, run, refreshMe, trader }) {
               )}
             </div>
 
-            {board.startups.map((s, i) => (
+            {startups.map((s, i) => (
               <NewsCard key={s.id} startup={s} index={i} turnNo={board.turn_no} />
             ))}
           </section>
 
           <section className="page" id="page-trade" role="tabpanel" aria-labelledby="tab-trade">
-            {board.startups.map((s, i) => (
-              <TradeCard key={s.id} startup={s} index={i} shares={me.owned[s.id] || 0}
+            {startups.map((s, i) => (
+              <TradeCard key={s.id} startup={s} index={i} shares={owned[s.id] || 0}
                 cash={me.cash} locked={locked} onTap={trader.tap} />
             ))}
           </section>
@@ -460,7 +477,7 @@ function TurnView({ code, token, board, me, setMe, run, refreshMe, trader }) {
       <div className="ready-bar">
         {me.ready ? (
           <p className="waiting" role="status">
-            {t('waitingOthers')} · {t('teamsDone', { n: done, total: board.teams.length })}
+            {t('waitingOthers')} · {t('teamsDone', { n: done, total: teams.length })}
           </p>
         ) : (
           <>
@@ -478,15 +495,14 @@ function TurnView({ code, token, board, me, setMe, run, refreshMe, trader }) {
 
 const byRank = (a, b) => (a.rank ?? 99) - (b.rank ?? 99) || a.name.localeCompare(b.name);
 
-/** For every startup: the price move, and what it brought to this team's budget. */
 function GainList({ startups, gains, total }) {
   const t = useT();
-  const byId = Object.fromEntries(gains.map((g) => [g.startup_id, g]));
+  const byId = Object.fromEntries((gains ?? []).map((g) => [g.startup_id, g]));
   const tone = (n) => (n > 0 ? 'up' : n < 0 ? 'down' : '');
   return (
     <>
       <ul className="gain-list">
-        {startups.map((s, i) => {
+        {(startups ?? []).map((s, i) => {
           const g = byId[s.id];
           const known = s.price != null && s.prev_price != null;
           return (
@@ -515,6 +531,7 @@ function GainList({ startups, gains, total }) {
 function ResultsView({ board, me }) {
   const t = useT();
   const left = useCountdown(board.phase_ends_at, board.server_time);
+  const teams = board.teams ?? [];
   return (
     <section className="stack">
       <div className="panel center">
@@ -524,13 +541,13 @@ function ResultsView({ board, me }) {
       </div>
       <div className="panel">
         <h2>{t('turnGain')}</h2>
-        <GainList startups={board.startups} gains={me.turn_gains} total={me.turn_gain} />
+        <GainList startups={board.startups ?? []} gains={me.turn_gains ?? []} total={me.turn_gain ?? 0} />
       </div>
       <div className="panel">
         <h2>{t('ranking')}</h2>
         <ol className="rank-list">
-          {[...board.teams].sort(byRank).map((team) => (
-            <li key={team.id} className={team.name === me.name ? 'is-me' : ''}>
+          {[...teams].sort(byRank).map((team) => (
+            <li key={team.id} className={team.name === me?.name ? 'is-me' : ''}>
               <span className="rank-no">{team.rank}</span>
               <span className="rank-name">{team.name}</span>
             </li>
@@ -543,22 +560,27 @@ function ResultsView({ board, me }) {
 
 function FinalView({ board, me, code }) {
   const t = useT();
+  const teams = board.teams ?? [];
+  const chart = board.chart;
+  const scoreText = me?.score == null ? '–' : `${me.score >= 0 ? '+' : ''}${me.score}`;
   return (
     <section className="stack">
       <div className="panel center">
         <p className="muted">{t('yourPlace')}</p>
         <p className="big-rank tnum">{me.rank ?? '–'}</p>
         <p className="muted">{t('profit')}</p>
-        <p className="big-score tnum">{me.score >= 0 ? '+' : ''}{me.score}</p>
+        <p className="big-score tnum">{scoreText}</p>
       </div>
       <div className="panel">
         <h2>{t('finalStandings')}</h2>
         <ol className="rank-list">
-          {[...board.teams].sort(byRank).map((team) => (
-            <li key={team.id} className={team.name === me.name ? 'is-me' : ''}>
+          {[...teams].sort(byRank).map((team) => (
+            <li key={team.id} className={team.name === me?.name ? 'is-me' : ''}>
               <span className="rank-no">{team.rank}</span>
               <span className="rank-name">{team.name}</span>
-              <span className="rank-score tnum">{team.score >= 0 ? '+' : ''}{team.score}</span>
+              <span className="rank-score tnum">
+                {team.score == null ? '' : `${team.score >= 0 ? '+' : ''}${team.score}`}
+              </span>
             </li>
           ))}
         </ol>
@@ -567,28 +589,24 @@ function FinalView({ board, me, code }) {
         <h2>{t('insidersBought')}</h2>
         <div className="insiders-grid">
           {[...board.teams].sort(byRank).map((team) => (
-            <div key={team.id} className={`insider-row ${team.name === me.name ? 'is-me' : ''}`}>
+            <div key={team.id} className={`insider-row ${team.name === me?.name ? 'is-me' : ''}`}>
               <span className="insider-name">{team.name}</span>
-              <span className="insider-count tnum">{team.insiders_count}</span>
+              <span className="insider-count tnum">{team.insiders_count ?? 0}</span>
             </div>
           ))}
         </div>
       </div>
-      {/* <div className="panel">
-        <h2>{t('finalPrices')}</h2>
-        <PriceList startups={board.startups} />
-      </div> */}
-      {board.chart && (
+      {chart && Array.isArray(chart.series) && chart.series.length > 0 && (
         <div className="panel">
           <h2>{t('chartTitle')}</h2>
-          <Chart turns={board.chart.turns} series={board.chart.series} highlight={me.name} />
+          <Chart turns={chart.turns ?? []} series={chart.series} highlight={me?.name} />
         </div>
       )}
-      {board.chart && board.chart.price_turns && (
+      {chart && Array.isArray(chart.price_turns) && chart.price_turns.length > 0
+        && Array.isArray(chart.startups) && chart.startups.length > 0 && (
         <div className="panel">
           <h2>{t('priceChartTitle')}</h2>
-          <PriceChart startups={board.chart.startups}
-            price_turns={board.chart.price_turns} />
+          <PriceChart startups={chart.startups} price_turns={chart.price_turns} />
         </div>
       )}
       <button className="btn ghost" onClick={() => {

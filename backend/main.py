@@ -1,47 +1,104 @@
 import asyncio
+import hashlib
 import logging
 import os
+import re
 import secrets
+import shutil
 import signal
 import sys
 import time
+import unicodedata
+import uuid
+
+from pathlib import Path
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from typing import Optional
 
-from fastapi import Body, Depends, FastAPI, Header, Request, Response
+from fastapi import Body, Depends, FastAPI, Header, Request, File, UploadFile
 from fastapi.responses import JSONResponse, FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
+
 from sqlalchemy.orm import Session
 from sqlalchemy import select, func
 
+import game as game_engine
+import models as models
+import rules as rules
 from config import public_url
 from constants import ErrorCode
 from database import Base, engine as db_engine, get_db
-import game as game_engine
 from game import GameError
-import models as models  # noqa: F401  (registers the tables)
-import rules as rules
-from schemas import (BoardOut, ConfigOut, CreateGameIn, CreateGameOut, InsiderBought, JoinIn,
-                     JoinOut, MeOut, TradeIn)
+from schemas import (
+    BoardOut, ConfigOut, CreateGameIn, CreateGameOut,
+    InsiderBought, JoinIn, JoinOut, MeOut, TradeIn
+)
+from security import get_current_user, require_host
 from sse import broadcaster
 
-# Импортируем наши новые функции безопасности
-from security import get_current_user, require_host
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("invest")
 
+RESERVED_WIN_NAMES = {
+    "CON", "PRN", "AUX", "NUL",
+    *(f"COM{i}" for i in range(1, 10)),
+    *(f"LPT{i}" for i in range(1, 10)),
+}
+VALID_NAME_RE = re.compile(r"^[0-9A-Za-z\u0400-\u04FF_.\-]+$")
+
+def validate_media_filename(filename: str) -> Optional[str]:
+    """Возвращает текст ошибки или None, если имя допустимо."""
+    name = Path(filename or "").name  # отсекаем любой путь
+    if not name:
+        return "Пустое имя файла."
+    if "/" in filename or "\\" in filename:
+        return "Путь в имени файла запрещён — укажите только имя."
+
+    stem = Path(name).stem
+    ext = Path(name).suffix.lower()
+
+    if not stem:
+        return "Имя файла не может быть пустым."
+    if len(stem) > 64:
+        return f"Слишком длинное имя ({len(stem)} символов, максимум 64)."
+    if not VALID_NAME_RE.match(stem):
+        return (
+            "Имя содержит недопустимые символы. Разрешены буквы (латиница/кириллица), "
+            "цифры, '_', '-', '.'. Пробелы и <>:\"/\\|?* запрещены."
+        )
+    if stem.startswith((".", "-")):
+        return "Имя не может начинаться с точки или дефиса."
+    if stem.endswith((".", " ", "-")):
+        return "Имя не может заканчиваться точкой, пробелом или дефисом."
+    if stem.upper() in RESERVED_WIN_NAMES:
+        return f"«{stem}» — зарезервированное имя Windows, выберите другое."
+    if ext not in ALLOWED_MEDIA_EXT:
+        return "Поддерживаются только png, jpg, jpeg, webp, gif."
+    return None
+
 ADMIN_KEY = os.environ.get("ADMIN_KEY", "")
 HOST_TOKEN = os.environ.get("HOST_TOKEN", "")
 PUBLIC_URL = public_url(os.environ)
+
+ALLOWED_MEDIA_EXT = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
+MAX_MEDIA_BYTES = 5 * 1024 * 1024
+
 if getattr(sys, 'frozen', False):
     # Если это EXE, ищем контент во временной папке PyInstaller
+    MEDIA_DIR = Path(sys.executable).parent / "media"
     CONTENT_DIR = Path(sys._MEIPASS) / "backend" / "content"
+    FRONTEND_DIR = Path(sys._MEIPASS) / "frontend" / "dist"
 else:
     # Если запуск из исходников
+    MEDIA_DIR = Path(__file__).parent.parent / "media"
     CONTENT_DIR = Path(__file__).parent / "content"
+    FRONTEND_DIR = Path(__file__).parent.parent / "frontend" / "dist"
+
+MEDIA_DIR.mkdir(parents=True, exist_ok=True)
+
 
 async def timer_loop() -> None:
     try:
@@ -59,6 +116,8 @@ async def timer_loop() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(db_engine)
+    game_engine.seed_from_dir(CONTENT_DIR)
+    seed_media()
     log.info(f"Загрузка контента из: {CONTENT_DIR}")
     game_engine.seed_from_dir(CONTENT_DIR)
     broadcaster.set_loop(asyncio.get_running_loop()) # <--- ДОБАВИТЬ
@@ -89,6 +148,8 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
+
+app.mount("/media", StaticFiles(directory=MEDIA_DIR), name="media")
 
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
@@ -177,21 +238,18 @@ def auth_me(
 
 @app.get("/api/startups")
 def list_startups(db: Session = Depends(get_db), host: dict = Depends(require_host)):
-    # Проверка хоста автоматически происходит в Depends(require_host)
     startups = db.query(models.Startup).all()
     result = []
     for s in startups:
-        prices = db.query(models.StartupPrice).filter_by(startup_id=s.id).order_by(models.StartupPrice.step).all()
-        news = db.query(models.News).filter_by(startup_id=s.id).order_by(models.News.turn).all()
+        news = db.query(models.News).filter_by(startup_id=s.id).order_by(models.News.position).all()
         insiders = db.query(models.Insider).filter_by(startup_id=s.id).order_by(models.Insider.turn).all()
-        
         result.append({
             "slug": s.slug,
             "name": s.name,
             "description": s.description,
-            "prices": [p.price for p in prices],
-            "news": [{"turn": n.turn, "text": n.text} for n in news],
-            "insiders": [{"turn": i.turn, "text": i.text} for i in insiders]
+            "prices": [s.start_price, s.after_description_price],
+            "news": [{"text": n.text, "price": n.price} for n in news],
+            "insiders": [{"turn": i.turn, "text": i.text} for i in insiders],
         })
     return result
 
@@ -369,14 +427,64 @@ def import_content(
         raise GameError(ErrorCode.INVALID_PACK, str(exc), 422)
     return game_engine.import_pack(db, startups)
 
+def seed_media() -> None:
+    seed_dir = CONTENT_DIR / "media"
+    if not seed_dir.exists():
+        return
+    for p in seed_dir.iterdir():
+        if p.is_file():
+            dest = MEDIA_DIR / p.name
+            if not dest.exists():
+                shutil.copy2(p, dest)
 
-# --- Отдача фронтенда (React) ---
-if getattr(sys, 'frozen', False):
-    # Если это EXE, фронтенд лежит во временной папке PyInstaller
-    FRONTEND_DIR = Path(sys._MEIPASS) / "frontend" / "dist"
-else:
-    # Если запуск из исходников
-    FRONTEND_DIR = Path(__file__).parent.parent / "frontend" / "dist"
+
+def _find_existing_media(data: bytes) -> Optional[str]:
+    size = len(data)
+    digest = hashlib.sha256(data).hexdigest()
+    for p in MEDIA_DIR.iterdir():
+        if not p.is_file():
+            continue
+        if p.suffix.lower() not in ALLOWED_MEDIA_EXT:
+            continue
+        try:
+            if p.stat().st_size != size:
+                continue
+            if hashlib.sha256(p.read_bytes()).hexdigest() == digest:
+                return p.name
+        except OSError:
+            continue
+    return None
+
+
+@app.post("/api/media")
+async def upload_media(
+    file: UploadFile = File(...),
+    host: dict = Depends(require_host),
+):
+    err = validate_media_filename(file.filename or "")
+    if err:
+        raise GameError(ErrorCode.INVALID_PACK, err, 422)
+
+    data = await file.read()
+    if len(data) > MAX_MEDIA_BYTES:
+        raise GameError(ErrorCode.INVALID_PACK, "Файл слишком большой (максимум 5 МБ).", 413)
+
+    # 1. Тот же файл уже есть в `media/`, возвращаем существующий путь
+    existing = _find_existing_media(data)
+    if existing:
+        return {"path": f"media/{existing}", "deduplicated": True}
+
+    # 2. Имя занято другим содержимым, добавляем короткий хеш
+    name = Path(file.filename or "").name
+    stem, ext = Path(name).stem, Path(name).suffix.lower()
+    candidate = f"{stem}{ext}"
+    if (MEDIA_DIR / candidate).exists():
+        digest8 = hashlib.sha256(data).hexdigest()[:8]
+        candidate = f"{stem}-{digest8}{ext}"
+
+    (MEDIA_DIR / candidate).write_bytes(data)
+    return {"path": f"media/{candidate}", "renamed": candidate != f"{stem}{ext}"}
+
 
 if FRONTEND_DIR.exists():
     app.mount("/assets", StaticFiles(directory=FRONTEND_DIR / "assets"), name="assets")

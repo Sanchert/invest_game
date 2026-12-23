@@ -1,7 +1,76 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import {
+  DndContext, closestCenter, PointerSensor, useSensor, useSensors,
+} from '@dnd-kit/core';
+import {
+  SortableContext, verticalListSortingStrategy, useSortable, arrayMove,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 import ActiveGames from './ActiveGames.jsx';
-import { request } from './connection/http.js';
-import { useT } from './strings.js';
+import { request, uploadMedia } from './connection/http.js';
+import NewsBlocks from './NewsBlocks.jsx';
+import { validateNewsText } from './formatNews.js';
+
+const NAME_RE = /^[0-9A-Za-z\u0400-\u04FF_.\-]+$/;
+
+let keyCounter = 0;
+const nextKey = () => `news-${++keyCounter}`;
+
+function checkMediaName(file) {
+  const name = file.name;
+  const stem = name.replace(/\.[^.]+$/, '');
+  const ext = (name.match(/\.[^.]+$/)?.[0] || '').toLowerCase();
+  if (!['.png', '.jpg', '.jpeg', '.webp', '.gif'].includes(ext)) return 'Неподдерживаемый формат.';
+  if (!stem || stem.length > 64) return 'Недопустимая длина имени.';
+  if (!NAME_RE.test(stem)) return 'В имени недопустимые символы (пробелы, <>:"/\\|?*).';
+  return null;
+}
+
+function IconButton({ icon, label, onClick, danger = false, active = false, disabled = false }) {
+  return (
+    <button
+      type="button"
+      className={`icon-btn${danger ? ' icon-btn--danger' : ''}${active ? ' is-active' : ''}`}
+      onClick={onClick}
+      disabled={disabled}
+      title={label}
+      aria-label={label}
+      aria-pressed={active || undefined}
+      onMouseDown={(e) => e.preventDefault()}
+    >
+      <span className={`icon icon--${icon}`} aria-hidden="true" />
+    </button>
+  );
+}
+
+function DragHandle({ dragProps }) {
+  return (
+    <button
+      type="button"
+      className="icon-btn"
+      aria-label="Перетащить"
+      title="Перетащить"
+      style={{ cursor: 'grab', touchAction: 'none' }}
+      {...dragProps}
+    >
+      <span aria-hidden="true">⋮⋮</span>
+    </button>
+  );
+}
+
+function SortableNewsItem({ id, children }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.5 : 1,
+  };
+  return (
+    <div ref={setNodeRef} style={style}>
+      {children({ dragProps: { ...attributes, ...listeners } })}
+    </div>
+  );
+}
 
 export default function ContentEditor({ onRefresh }) {
   const t = useT();
@@ -9,8 +78,268 @@ export default function ContentEditor({ onRefresh }) {
   const [selectedSlug, setSelectedSlug] = useState('');
   const [form, setForm] = useState(null);
   const [status, setStatus] = useState({ type: '', msg: '' });
+  const [editing, setEditing] = useState(null); // null | { kind:'description' } | { kind:'news', key }
+  const [editingP0, setEditingP0] = useState(false);
+  const fileInputRef = useRef(null);
+  const [uploadTarget, setUploadTarget] = useState(null);
+  const descRef = useRef(null);
+  const newsRefs = useRef({});
+  const lastFocused = useRef({ kind: 'description' });
 
-  // Теперь возвращает данные, чтобы вызывающий код мог сразу ими воспользоваться
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 8 } })
+  );
+
+  const setNewsRef = (key) => (el) => {
+    if (el) newsRefs.current[key] = el;
+    else delete newsRefs.current[key];
+  };
+
+  const getTextarea = (target) => {
+    if (!target) return null;
+    if (target.kind === 'description') return descRef.current;
+    if (target.kind === 'news') return newsRefs.current[target.key];
+    return null;
+  };
+
+  const updateTextarea = (target, result) => {
+    if (!result || !target) return;
+
+    if (target.kind === 'description') {
+      handleChange('description', result.value);
+      requestAnimationFrame(() => {
+        const ta = descRef.current;
+        if (ta) {
+          ta.focus();
+          ta.setSelectionRange(result.cursor, result.cursor);
+        }
+      });
+      return;
+    }
+
+    if (target.kind === 'news') {
+      const idx = form.news.findIndex((n) => n._key === target.key);
+      if (idx === -1) return;
+      updateArrayItem('news', idx, 'text', result.value);
+      requestAnimationFrame(() => {
+        const ta = newsRefs.current[target.key];
+        if (ta) {
+          ta.focus();
+          ta.setSelectionRange(result.cursor, result.cursor);
+        }
+      });
+    }
+  };
+
+  const applyLineTag = (textarea, tag) => {
+    const value = textarea.value;
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+
+    const lines = value.split('\n');
+    const lineStarts = [];
+    let pos = 0;
+    for (let i = 0; i < lines.length; i++) {
+      lineStarts.push(pos);
+      pos += lines[i].length + 1;
+    }
+
+    let firstLine = -1;
+    let lastLine = -1;
+    for (let i = 0; i < lines.length; i++) {
+      const lineStart = lineStarts[i];
+      const lineEnd = lineStart + lines[i].length;
+      if (start <= lineEnd && end >= lineStart) {
+        if (firstLine === -1) firstLine = i;
+        lastLine = i;
+      }
+    }
+    if (firstLine === -1) {
+      firstLine = lines.length - 1;
+      lastLine = lines.length - 1;
+    }
+
+    const newLines = [...lines];
+    let changed = false;
+
+    for (let i = firstLine; i <= lastLine; i++) {
+      const line = newLines[i];
+      const trimmedStart = line.trimStart();
+      if (trimmedStart.startsWith(`[${tag}]`)) continue;
+
+      if (line.trim() === '') {
+        if (firstLine === lastLine && i === firstLine) {
+          newLines[i] = `[${tag}] `;
+          changed = true;
+        }
+        continue;
+      }
+
+      newLines[i] = `[${tag}] ${line}`;
+      changed = true;
+    }
+
+    if (!changed) {
+      return { value, cursor: start };
+    }
+
+    const newValue = newLines.join('\n');
+
+    let newCursor;
+    if (start === end) {
+      const cursorLine = lines.findIndex((l, idx) =>
+        start >= lineStarts[idx] && start <= lineStarts[idx] + l.length
+      );
+      if (cursorLine >= firstLine && cursorLine <= lastLine) {
+        const added = newLines[cursorLine].length - lines[cursorLine].length;
+        newCursor = start + added;
+      } else {
+        newCursor = start;
+      }
+    } else {
+      const addedInFirst = newLines[firstLine].length - lines[firstLine].length;
+      newCursor = start + addedInFirst;
+    }
+
+    return { value: newValue, cursor: newCursor };
+  };
+
+  const applyListTag = (textarea, ordered) => {
+    const value = textarea.value;
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const listTag = ordered ? 'ol' : 'ul';
+    const templateItems = ordered ? '1. Пункт 1\n2. Пункт 2' : '- Пункт 1\n- Пункт 2';
+    const template = `[${listTag}]\n${templateItems}\n[/${listTag}]`;
+
+    if (start === end) {
+      const before = value.slice(0, start);
+      const lastNewline = before.lastIndexOf('\n');
+      const isAtLineStart = start === lastNewline + 1;
+      const prefix = isAtLineStart ? '' : '\n';
+      const inserted = `${prefix}${template}\n`;
+      const newValue = value.slice(0, start) + inserted + value.slice(end);
+      const afterListStart = start + prefix.length + `[${listTag}]\n`.length;
+      const afterFirstBullet = afterListStart + (ordered ? '1. ' : '- ').length;
+      return { value: newValue, cursor: afterFirstBullet };
+    }
+
+    const lines = value.split('\n');
+    const lineStarts = [];
+    let pos = 0;
+    for (let i = 0; i < lines.length; i++) {
+      lineStarts.push(pos);
+      pos += lines[i].length + 1;
+    }
+
+    let firstLine = -1;
+    let lastLine = -1;
+    for (let i = 0; i < lines.length; i++) {
+      const lineStart = lineStarts[i];
+      const lineEnd = lineStart + lines[i].length;
+      if (start <= lineEnd && end >= lineStart) {
+        if (firstLine === -1) firstLine = i;
+        lastLine = i;
+      }
+    }
+    if (firstLine === -1) {
+      firstLine = lines.length - 1;
+      lastLine = lines.length - 1;
+    }
+
+    const items = [];
+    for (let i = firstLine; i <= lastLine; i++) {
+      const trimmed = lines[i].trim();
+      if (trimmed) items.push(trimmed);
+    }
+
+    if (items.length === 0) {
+      const newValue = value.slice(0, start) + `${template}\n` + value.slice(end);
+      const afterListStart = start + `[${listTag}]\n`.length;
+      const afterFirstBullet = afterListStart + (ordered ? '1. ' : '- ').length;
+      return { value: newValue, cursor: afterFirstBullet };
+    }
+
+    const listLines = items.map((item, idx) =>
+      ordered ? `${idx + 1}. ${item}` : `- ${item}`
+    );
+    const listBlock = `[${listTag}]\n${listLines.join('\n')}\n[/${listTag}]`;
+
+    const beforeLines = lines.slice(0, firstLine);
+    const afterLines = lines.slice(lastLine + 1);
+    const newLines = [...beforeLines, ...listBlock.split('\n'), ...afterLines];
+    const newValue = newLines.join('\n');
+
+    let newCursor = 0;
+    for (let i = 0; i < firstLine; i++) {
+      newCursor += lines[i].length + 1;
+    }
+
+    return { value: newValue, cursor: newCursor };
+  };
+
+  const insertTitle = (target) => {
+    const ta = getTextarea(target);
+    if (!ta) return;
+    updateTextarea(target, applyLineTag(ta, 'title'));
+  };
+
+  const insertSub = (target) => {
+    const ta = getTextarea(target);
+    if (!ta) return;
+    updateTextarea(target, applyLineTag(ta, 'sub'));
+  };
+
+  const insertUl = (target) => {
+    const ta = getTextarea(target);
+    if (!ta) return;
+    updateTextarea(target, applyListTag(ta, false));
+  };
+
+  const insertOl = (target) => {
+    const ta = getTextarea(target);
+    if (!ta) return;
+    updateTextarea(target, applyListTag(ta, true));
+  };
+
+  const insertSnippet = (snippet, target = lastFocused.current) => {
+    if (!form) return;
+
+    if (target.kind === 'description') {
+      const el = descRef.current;
+      const current = form.description || '';
+      const start = el ? (el.selectionStart ?? current.length) : current.length;
+      const end = el ? (el.selectionEnd ?? current.length) : current.length;
+      const next = current.slice(0, start) + snippet + current.slice(end);
+      handleChange('description', next);
+      requestAnimationFrame(() => {
+        if (!el) return;
+        const pos = start + snippet.length;
+        el.focus();
+        el.setSelectionRange(pos, pos);
+      });
+      return;
+    }
+
+    if (target.kind === 'news') {
+      const index = form.news.findIndex(n => n._key === target.key);
+      if (index === -1) return;
+      const item = form.news[index];
+      const el = newsRefs.current[target.key];
+      const current = item.text || '';
+      const start = el ? (el.selectionStart ?? current.length) : current.length;
+      const end = el ? (el.selectionEnd ?? current.length) : current.length;
+      const next = current.slice(0, start) + snippet + current.slice(end);
+      updateArrayItem('news', index, 'text', next);
+      requestAnimationFrame(() => {
+        if (!el) return;
+        const pos = start + snippet.length;
+        el.focus();
+        el.setSelectionRange(pos, pos);
+      });
+    }
+  };
+
   const fetchStartups = async () => {
     try {
       const data = await request('/startups');
@@ -22,12 +351,19 @@ export default function ContentEditor({ onRefresh }) {
     }
   };
 
+  const enrichNews = (news = []) => news.map(n => ({ ...n, _key: nextKey() }));
+
   const selectStartup = (slug, list = startups) => {
     const found = list.find(s => s.slug === slug);
     if (found) {
-      setForm(JSON.parse(JSON.stringify(found)));
+      setForm({
+        ...JSON.parse(JSON.stringify(found)),
+        prices: [found.prices[0] ?? 10, found.prices[1] ?? 20],
+        news: enrichNews(found.news),
+      });
       setSelectedSlug(slug);
       setStatus({ type: '', msg: '' });
+      setEditing(null);
     }
   };
 
@@ -38,10 +374,11 @@ export default function ContentEditor({ onRefresh }) {
       description: '',
       prices: [10, 20],
       news: [],
-      insiders: []
+      insiders: [],
     });
     setSelectedSlug('');
     setStatus({ type: '', msg: '' });
+    setEditing(null);
   };
 
   useEffect(() => {
@@ -73,21 +410,45 @@ export default function ContentEditor({ onRefresh }) {
     });
   };
 
+  const moveNews = (index, dir) => {
+    setForm(prev => {
+      const target = index + dir;
+      if (target < 0 || target >= prev.news.length) return prev;
+      return { ...prev, news: arrayMove(prev.news, index, target) };
+    });
+  };
+
+  const handleDragEnd = (event) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    setForm(prev => {
+      const oldIndex = prev.news.findIndex(n => n._key === active.id);
+      const newIndex = prev.news.findIndex(n => n._key === over.id);
+      if (oldIndex === -1 || newIndex === -1) return prev;
+      return { ...prev, news: arrayMove(prev.news, oldIndex, newIndex) };
+    });
+  };
+
   const handleSave = async () => {
     setStatus({ type: 'loading', msg: t('editorSaving') });
     try {
-      await request('/startups', { method: 'POST', body: form });
+      const payload = {
+        slug: form.slug,
+        name: form.name,
+        description: form.description,
+        prices: [Number(form.prices[0]) || 0, Number(form.prices[1]) || 0],
+        news: form.news.map(({ text, price }) => ({ text, price: Number(price) || 0 })),
+        insiders: form.insiders.map(i => ({ turn: Number(i.turn) || 2, text: i.text })),
+      };
+      await request('/startups', { method: 'POST', body: payload });
       const data = await fetchStartups();
       const savedSlug = form.slug;
-      // Перевыбираем сохранённый стартап (важно для нового) или первый из списка
       if (data.length > 0) {
         const target = data.find(s => s.slug === savedSlug) || data[0];
         selectStartup(target.slug, data);
       }
-      setStatus({ type: 'success', msg: t('editorSaved') });
-      if (onRefresh) {
-        onRefresh();
-      }
+      setStatus({ type: 'success', msg: 'Сохранено успешно!' });
+      if (onRefresh) onRefresh();
     } catch (err) {
       setStatus({ type: 'error', msg: err.message });
     }
@@ -99,28 +460,15 @@ export default function ContentEditor({ onRefresh }) {
 
     setStatus({ type: 'loading', msg: t('editorDeleting') });
     try {
-      await request(`/startups/${selectedSlug}`, {
-        method: 'DELETE',
-      });
-
-      // Сначала обновляем список, потом решаем, что показать в форме
+      await request(`/startups/${selectedSlug}`, { method: 'DELETE' });
       const data = await fetchStartups();
       setSelectedSlug('');
-
-      if (data.length > 0) {
-        selectStartup(data[0].slug, data);
-      } else {
-        createNew(); // список пуст — открываем пустую форму для создания
-      }
-
-      // Статус ставим после selectStartup/createNew, т.к. они сбрасывают его в пустой
-      setStatus({ type: 'success', msg: t('editorDeleted') });
-      if (onRefresh) {
-        onRefresh();
-      }
+      if (data.length > 0) selectStartup(data[0].slug, data);
+      else createNew();
+      setStatus({ type: 'success', msg: 'Стартап удалён' });
+      if (onRefresh) onRefresh();
     } catch (err) {
       setStatus({ type: 'error', msg: err.message });
-      throw new Error(err.message || t('connectionLost'));
     }
   };
 
@@ -128,18 +476,45 @@ export default function ContentEditor({ onRefresh }) {
     return <div className="panel">{t('editorLoadLibrary')}</div>;
   }
 
-  const maxTurn = form.prices.length - 1;
+  const maxTurn = form.news.length + 1;
+
+  const openImagePicker = (target) => {
+    setUploadTarget(target);
+    fileInputRef.current?.click();
+  };
+
+  const onFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !uploadTarget) return;
+
+    const nameError = checkMediaName(file);
+    if (nameError) {
+      setStatus({ type: 'error', msg: nameError });
+      setUploadTarget(null);
+      return;
+    }
+
+    setStatus({ type: 'loading', msg: 'Загрузка картинки...' });
+    try {
+      const mediaPath = await uploadMedia(file);
+      const snippet = `\n[img] ${mediaPath} | Подпись\n`;
+      insertSnippet(snippet, uploadTarget);
+      setStatus({ type: 'success', msg: 'Картинка добавлена' });
+    } catch (err) {
+      setStatus({ type: 'error', msg: err.message });
+    } finally {
+      setUploadTarget(null);
+    }
+  };
 
   const handleShutdown = async () => {
-    if (!window.confirm(t('editorShutdownConfirm'))) return;
-    
+    if (!window.confirm("Вы уверены, что хотите ОСТАНОВИТЬ СЕРВЕР? Все игроки будут отключены.")) return;
     try {
       await request('/system/shutdown', { method: 'POST' });
     } catch (err) {
-      // Сервер отключится, поэтому fetch может выдать ошибку сети (это нормально)
+      // Сервер отключается, ошибка сети ожидаема
     }
-    
-    // Заменяем весь экран на сообщение
     document.body.innerHTML = `
       <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; height:100vh; font-family:sans-serif; text-align:center;">
         <h1 style="color:#16264A;">${t('editorServerStopped')}</h1>
@@ -148,24 +523,25 @@ export default function ContentEditor({ onRefresh }) {
     `;
   };
 
+    const toolbar = (target) => (
+    <div className="rich-toolbar">
+      <IconButton icon="h1"    label="Заголовок [title] (к строкам выделения)"  onClick={() => insertTitle(target)} />
+      <IconButton icon="h2"    label="Подзаголовок [sub] (к строкам выделения)" onClick={() => insertSub(target)} />
+      <IconButton icon="image" label="Загрузить картинку [img]"  onClick={() => openImagePicker(target)} />
+      <IconButton icon="ul"    label="Маркированный список [ul]" onClick={() => insertUl(target)} />
+      <IconButton icon="ol"    label="Нумерованный список [ol]"  onClick={() => insertOl(target)} />
+    </div>
+  );
+
+  const descEditing = editing?.kind === 'description';
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <ActiveGames onRefresh={fetchStartups} />
       <div className="panel">
-        <h2>{t('editorTitle')}</h2>
+        <input ref={fileInputRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={onFileChange} />
 
-        {status.msg && (
-          <div style={{
-            padding: '10px',
-            borderRadius: 'var(--radius)',
-            background: status.type === 'error' ? '#fdecea' : '#e8f5e9',
-            color: status.type === 'error' ? '#B3261E' : '#2E7D32',
-            fontWeight: 600,
-            marginBottom: '10px'
-          }}>
-            {status.msg}
-          </div>
-        )}
+        <h2>Управление стартапами</h2>
 
         <div className="editor-list">
           <select value={selectedSlug} onChange={(e) => selectStartup(e.target.value, startups)}>
@@ -188,124 +564,223 @@ export default function ContentEditor({ onRefresh }) {
         </div>
 
         <div className="field">
-          <span>{t('editorDescription')}</span>
-          <textarea value={form.description} onChange={e => handleChange('description', e.target.value)} rows={3} />
+          <span>Стартовая цена (P0)</span>
+          <div className="price-edit-row">
+            {editingP0 ? (
+              <>
+                <input type="number" min="0" value={form.prices[0] ?? 0}
+                  onChange={e => handleChange('prices', [parseInt(e.target.value, 10) || 0, form.prices[1] ?? 0])} />
+                <IconButton icon="edit-done" label="Готово" onClick={() => setEditingP0(false)} />
+              </>
+            ) : (
+              <>
+                <span className="price-chip tnum">{form.prices[0] ?? 0}</span>
+                <IconButton icon="edit" label="Редактировать" onClick={() => setEditingP0(true)} />
+              </>
+            )}
+          </div>
         </div>
 
         <fieldset className="content-block">
-          <legend>{t('editorPricesLegend')}</legend>
-          {form.prices.map((p, i) => (
-            <div key={i} className="editor-array-item">
-              <span style={{ width: '30px', color: 'var(--muted)' }}>T{i}</span>
-              <input type="number" min="0" value={p} onChange={e => {
-                const newPrices = [...form.prices];
-                newPrices[i] = parseInt(e.target.value) || 0;
-                handleChange('prices', newPrices);
-              }} />
-              <button type="button" className="btn danger small" onClick={() => removeArrayItem('prices', i)} disabled={form.prices.length <= 2}>x</button>
-            </div>
-          ))}
-          <button type="button" className="btn secondary small" onClick={() => addArrayItem('prices', 10)}>+ {t('editorAddPrice')}</button>
-          <p className="field-hint" style={{ marginTop: '8px' }}>{t('editorPricesHint', { maxTurn })}</p>
-        </fieldset>
+          <legend>Описание и новости</legend>
 
-        <fieldset className="content-block">
-          <legend>{t('editorNewsLegend', { maxTurn })}</legend>
-          {form.news.map((n, i) => (
-            <div key={i} className="content-block" style={{ border: '1px solid var(--line)', borderRadius: 'var(--radius)', padding: '12px', marginTop: '8px' }}>
-              <div className="editor-array-item">
-                <input
-                      type="number"
-                      min={2}
-                      max={maxTurn}
-                      value={n.turn}
-                      onChange={e => {
-                          let val = parseInt(e.target.value) || 2;
-                          if (val > maxTurn) val = maxTurn;
-                          if (val < 2) val = 2;
-                          updateArrayItem('news', i, 'turn', val);
-                      }}
-                />
-                <textarea 
-                      value={n.text} 
-                      placeholder={t('editorNewsPlaceholder')} 
-                      onChange={e => updateArrayItem('news', i, 'text', e.target.value)} 
-                      rows={3}
-                      style={{ flex: 1, resize: 'vertical', minHeight: '80px', maxHeight: '250px' }}
+          {/* Закреплённая карточка описания — ход 1 */}
+          <div className="editor-array-item editor-array-item--news">
+            <div className="news-row-top">
+              <span />
+              <span className="news-row-turn">Ход 1 · Описание</span>
+              <span />
+              <div className="news-row-price">
+                <span className="news-row-price-label">Цена после хода</span>
+                {descEditing ? (
+                  <input
+                    type="number"
+                    min="0"
+                    value={form.prices[1] ?? 0}
+                    onChange={e => handleChange('prices', [form.prices[0] ?? 0, parseInt(e.target.value, 10) || 0])}
                   />
-                <button type="button" className="btn danger small" onClick={() => removeArrayItem('news', i)}>x</button>
-              </div>
-              <div className="editor-array-item" style={{ marginTop: '6px', alignItems: 'center' }}>
-                <span style={{ fontSize: '.85rem', color: 'var(--muted)', minWidth: '3ch' }}>{t('editorImageLabel')}</span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={e => handleImageChange(i, e.target.files?.[0] ?? null)}
-                  style={{ fontSize: '.85rem', flex: 1 }}
-                />
-                {n.image && (
-                  <button type="button" className="btn secondary small"
-                    onClick={() => updateArrayItem('news', i, 'image', null)}
-                    style={{ width: 'auto', padding: '4px 10px', fontSize: '.8rem' }}>
-                    ✕
-                  </button>
+                ) : (
+                  <strong className="tnum">{form.prices[1] ?? 0}</strong>
                 )}
               </div>
+              {descEditing ? (
+                <IconButton icon="edit-done" label="Готово"
+                  onClick={() => setEditing(null)} />
+              ) : (
+                <IconButton icon="edit" label="Редактировать"
+                  onClick={() => setEditing({ kind: 'description' })} />
+              )}
+              <span />
             </div>
-          ))}
-          <button type="button" className="btn secondary small" onClick={() => addArrayItem('news', { turn: 2, text: '' })}>+ {t('editorAddNews')}</button>
+
+            {descEditing ? (
+              <>
+                {toolbar({ kind: 'description' })}
+                <textarea
+                  ref={descRef}
+                  value={form.description}
+                  onFocus={() => { lastFocused.current = { kind: 'description' }; }}
+                  onChange={(e) => handleChange('description', e.target.value)}
+                  rows={6}
+                  placeholder="Текст. Теги: [title], [sub], [img] media/... | подпись, [ul]...[/ul], [ol]...[/ol]"
+                />
+                {validateNewsText(form.description).length > 0 && (
+                  <ul className="editor-warnings">
+                    {validateNewsText(form.description).map((w, idx) => <li key={idx}>{w}</li>)}
+                  </ul>
+                )}
+              </>
+            ) : (
+              <details className="editor-preview-details">
+                <summary>Предпросмотр</summary>
+                <div className="editor-preview">
+                  <NewsBlocks text={form.description} zoomable={false} />
+                </div>
+              </details>
+            )}
+          </div>
+
+          {/* Новости — ходы 2..N */}
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+            <SortableContext items={form.news.map(n => n._key)} strategy={verticalListSortingStrategy}>
+              {form.news.map((n, i) => {
+                const isEditing = editing?.kind === 'news' && editing.key === n._key;
+                return (
+                  <SortableNewsItem key={n._key} id={n._key}>
+                    {({ dragProps }) => (
+                      <div className="editor-array-item editor-array-item--news">
+                        <div className="news-row-top">
+                          <DragHandle dragProps={dragProps} />
+                          <span className="news-row-turn">Ход {i + 2} · Новость</span>
+                          <span />
+                          <div className="news-row-price">
+                            <span className="news-row-price-label">Цена после хода</span>
+                            {isEditing ? (
+                              <input
+                                type="number"
+                                min="0"
+                                value={n.price ?? 0}
+                                onChange={e => updateArrayItem('news', i, 'price', parseInt(e.target.value, 10) || 0)}
+                              />
+                            ) : (
+                              <strong className="tnum">{n.price ?? 0}</strong>
+                            )}
+                          </div>
+                          {isEditing ? (
+                            <IconButton icon="edit-done" label="Готово"
+                              onClick={() => setEditing(null)} />
+                          ) : (
+                            <IconButton icon="edit" label="Редактировать"
+                              onClick={() => setEditing({ kind: 'news', key: n._key })} />
+                          )}
+                          <IconButton icon="trash" label="Удалить новость" danger
+                            onClick={() => {
+                              if (editing?.kind === 'news' && editing.key === n._key) setEditing(null);
+                              removeArrayItem('news', i);
+                            }} />
+                        </div>
+
+                        {isEditing ? (
+                          <>
+                            {toolbar({ kind: 'news', key: n._key })}
+                            <textarea
+                              ref={setNewsRef(n._key)}
+                              value={n.text}
+                              onFocus={() => { lastFocused.current = { kind: 'news', key: n._key }; }}
+                              placeholder="Текст. [title], [sub], [img] media/... | подпись, [ul]...[/ul], [ol]...[/ol]"
+                              onChange={(e) => updateArrayItem('news', i, 'text', e.target.value)}
+                              rows={4}
+                            />
+                            {validateNewsText(n.text).length > 0 && (
+                              <ul className="editor-warnings">
+                                {validateNewsText(n.text).map((w, idx) => <li key={idx}>{w}</li>)}
+                              </ul>
+                            )}
+                          </>
+                        ) : (
+                          <details className="editor-preview-details">
+                            <summary>Предпросмотр</summary>
+                            <div className="editor-preview">
+                              <NewsBlocks text={n.text} zoomable={false} />
+                            </div>
+                          </details>
+                        )}
+                      </div>
+                    )}
+                  </SortableNewsItem>
+                );
+              })}
+            </SortableContext>
+          </DndContext>
+
+          <button type="button" className="btn secondary small"
+            onClick={() => addArrayItem('news', { text: '', price: 0, _key: nextKey() })}>+ Новость</button>
         </fieldset>
 
         <fieldset className="content-block">
-          <legend>{t('editorInsidersLegend', { maxTurn })}</legend>
+          <legend>
+            Инсайды{form.news.length ? ` (доступны ходы 2..${maxTurn})` : ''}
+          </legend>
           {form.insiders.map((ins, i) => (
             <div key={i} className="editor-array-item">
               <input
                 type="number"
-                min={1}
-                max={maxTurn}
+                min={2}
+                max={Math.max(2, maxTurn)}
                 value={ins.turn}
                 onChange={e => {
-                    let val = parseInt(e.target.value) || 1;
-                    if (val > maxTurn) val = maxTurn;
-                    if (val < 1) val = 1;
-                    updateArrayItem('insiders', i, 'turn', val);
+                  let val = parseInt(e.target.value, 10) || 2;
+                  if (val > maxTurn) val = maxTurn;
+                  if (val < 2) val = 2;
+                  updateArrayItem('insiders', i, 'turn', val);
                 }}
               />
-              <textarea 
-                value={ins.text} 
-                placeholder={t('editorInsidersPlaceholder')} 
-                onChange={e => updateArrayItem('insiders', i, 'text', e.target.value)} 
+              <textarea
+                value={ins.text}
+                placeholder="Текст инсайда"
+                onChange={e => updateArrayItem('insiders', i, 'text', e.target.value)}
                 rows={3}
                 style={{ flex: 1, resize: 'vertical', minHeight: '80px', maxHeight: '250px' }}
               />
-              <button type="button" className="btn danger small" onClick={() => removeArrayItem('insiders', i)}>x</button>
+              <IconButton icon="trash" label="Удалить инсайд" danger
+                onClick={() => removeArrayItem('insiders', i)} />
             </div>
           ))}
-          <button type="button" className="btn secondary small" onClick={() => addArrayItem('insiders', { turn: 1, text: '' })}>+ {t('editorAddInsider')}</button>
+          <button type="button" className="btn secondary small"
+            onClick={() => addArrayItem('insiders', { turn: 2, text: '' })}>+ Инсайд</button>
         </fieldset>
 
         <div style={{ display: 'flex', gap: '10px', marginTop: '10px' }}>
-          <button className="btn primary" onClick={handleSave} disabled={status.type === 'loading' || !form.slug} style={{ flex: 1 }}>
+          <button className="btn primary" onClick={handleSave}
+            disabled={status.type === 'loading' || !form.slug} style={{ flex: 1 }}>
             {status.type === 'loading' && <span className="spinner"></span>}
             {status.type === 'loading' ? t('editorSaving') : t('editorSave')}
           </button>
 
           {selectedSlug && (
-            <button className="btn danger" onClick={handleDelete} disabled={status.type === 'loading'} style={{ width: 'auto', padding: '0 20px' }}>
+            <button className="btn danger" onClick={handleDelete}
+              disabled={status.type === 'loading'} style={{ width: 'auto', padding: '0 20px' }}>
               {status.type === 'loading' && <span className="spinner"></span>}
               {t('editorDelete')}
             </button>
           )}
         </div>
-        {/* НОВАЯ КНОПКА ОСТАНОВКИ СЕРВЕРА */}
+        {status.msg && (
+          <div style={{
+            padding: '10px',
+            borderRadius: 'var(--radius)',
+            background: status.type === 'error' ? '#fdecea' : '#e8f5e9',
+            color: status.type === 'error' ? '#B3261E' : '#2E7D32',
+            fontWeight: 600,
+            marginBottom: '10px',
+          }}>
+            {status.msg}
+          </div>
+        )}
+
         <div style={{ marginTop: '30px', paddingTop: '20px', borderTop: '1px solid var(--line)' }}>
-          <button 
-            className="btn danger" 
-            onClick={handleShutdown}
-            style={{ width: '100%', opacity: 0.8 }}
-          >
-            {t('editorShutdown')}
+          <button className="btn danger" onClick={handleShutdown} style={{ width: '100%', opacity: 0.8 }}>
+            Остановить сервер и выйти
           </button>
         </div>
       </div>

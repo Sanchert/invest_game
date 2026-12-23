@@ -77,6 +77,7 @@ export function useTrader({ me, prices, send, setMe, refresh, pausedRef }) {
         // При ошибке очищаем корзину и синхронизируем реальный баланс с сервером
         unsent.current = {};
         setUnsettled({});
+        updatePaused();
         await refresh();
       }
     }

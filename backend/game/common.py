@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 import rules
 from constants import ErrorCode
 from game.errors import GameError
-from models import Game, GameStartup, Insider, Startup, StartupPrice, Team, TeamInsider
+from models import Game, GameStartup, Insider, News, Startup, Team, TeamInsider
 
 
 def hash_token(token: str) -> str:
@@ -35,12 +35,23 @@ def load_startups(db: Session, game_id: int) -> dict:
         .where(GameStartup.game_id == game_id)
         .order_by(Startup.id)
     ).scalars().all()
-    info = {s.id: {"startup": s, "last_turn": s.last_turn, "prices": {}} for s in rows}
-    if info:
-        for p in db.execute(
-            select(StartupPrice).where(StartupPrice.startup_id.in_(list(info)))
-        ).scalars():
-            info[p.startup_id]["prices"][p.step] = p.price
+    info = {}
+    if not rows:
+        return info
+    news_rows = db.execute(
+        select(News)
+        .where(News.startup_id.in_([s.id for s in rows]))
+        .order_by(News.startup_id, News.position)
+    ).scalars().all()
+    news_by_startup = {}
+    for n in news_rows:
+        news_by_startup.setdefault(n.startup_id, []).append(n)
+    for s in rows:
+        news = news_by_startup.get(s.id, [])
+        prices = {1: s.start_price, 2: s.after_description_price}
+        for idx, n in enumerate(news):
+            prices[3 + idx] = n.price
+        info[s.id] = {"startup": s, "last_turn": s.last_turn, "prices": prices}
     return info
 
 

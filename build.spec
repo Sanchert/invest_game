@@ -20,6 +20,7 @@ a = Analysis(
         'uvicorn.lifespan',
         'uvicorn.lifespan.on',
         'multipart',
+        'python_multipart',
     ],
     hookspath=[],
     hooksconfig={},

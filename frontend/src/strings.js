@@ -1,11 +1,11 @@
-export { initialLang, setLang, getLang, t } from './i18n.js';
+import { useMemo } from 'react';
 import { useLang } from './lang.jsx';
-import { t as tFn } from './i18n.js';
+import { makeT, t as tGlobal } from './i18n.js';
 
-/** Hook that returns the `t` function and subscribes to language changes. */
+export { initialLang, setLang, getLang, t } from './i18n.js';
+
+/** Hook that returns a `t` function bound to the current language. */
 export function useT() {
   const { lang } = useLang();
-  // Force re-render when lang changes by reading it here.
-  void lang;
-  return tFn;
+  return useMemo(() => makeT(lang), [lang]);
 }

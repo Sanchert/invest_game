@@ -1,8 +1,9 @@
 from datetime import datetime, timezone
 from typing import Optional
-
-from sqlalchemy import (Boolean, DateTime, ForeignKey, Integer, String, Text,
-                        UniqueConstraint)
+from sqlalchemy import (
+    Boolean, DateTime, ForeignKey, Integer,
+    String, Text, UniqueConstraint
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from constants import Phase
@@ -24,23 +25,18 @@ class Startup(Base):
     slug: Mapped[str] = mapped_column(String(64), unique=True)
     name: Mapped[str] = mapped_column(String(100))
     description: Mapped[str] = mapped_column(Text)
-    last_turn: Mapped[int] = mapped_column(Integer)  # last turn the startup is open (prices: 1..last_turn+1)
-
-
-class StartupPrice(Base):
-    """Price of one share at a step: step t is the price in turn t, the last step is the
-    final price. A startup open for L turns has L + 1 prices."""
-    __tablename__ = "startup_prices"
-    startup_id: Mapped[int] = mapped_column(_cascade("startups"), primary_key=True)
-    step: Mapped[int] = mapped_column(Integer, primary_key=True)
-    price: Mapped[int] = mapped_column(Integer)
+    start_price: Mapped[int] = mapped_column(Integer)               # P0
+    after_description_price: Mapped[int] = mapped_column(Integer)   # P1
+    last_turn: Mapped[int] = mapped_column(Integer)                 # len(news) + 1
 
 
 class News(Base):
     __tablename__ = "news"
+    __table_args__ = (UniqueConstraint("startup_id", "position", name="uq_news_position"),)
     id: Mapped[int] = mapped_column(primary_key=True)
     startup_id: Mapped[int] = mapped_column(_cascade("startups"), index=True)
-    turn: Mapped[int] = mapped_column(Integer)
+    position: Mapped[int] = mapped_column(Integer)   # 0-based; turn = position + 2
+    price: Mapped[int] = mapped_column(Integer)      # price revealed after this news' turn
     text: Mapped[str] = mapped_column(Text)
 
 
@@ -79,7 +75,7 @@ class Team(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     game_id: Mapped[int] = mapped_column(_cascade("games"), index=True)
     name: Mapped[str] = mapped_column(String(30))
-    token_hash: Mapped[str] = mapped_column(String(64), unique=True)  # sha256 of the token
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     cash: Mapped[int] = mapped_column(Integer)
     ready: Mapped[bool] = mapped_column(Boolean, default=False)
 
@@ -92,26 +88,22 @@ class Holding(Base):
 
 
 class TeamInsider(Base):
-    """An insider tip a team has bought. The primary key makes each tip one-per-team;
-    the turn it belongs to is the insider's own `turn`."""
     __tablename__ = "team_insiders"
     team_id: Mapped[int] = mapped_column(_cascade("teams"), primary_key=True)
     insider_id: Mapped[int] = mapped_column(_cascade("insiders"), primary_key=True)
 
 
 class Snapshot(Base):
-    """A team's position after a turn is resolved (turn 0 = the starting position)."""
     __tablename__ = "snapshots"
     team_id: Mapped[int] = mapped_column(_cascade("teams"), primary_key=True)
     turn_no: Mapped[int] = mapped_column(Integer, primary_key=True)
     cash: Mapped[int] = mapped_column(Integer)
     shares_value: Mapped[int] = mapped_column(Integer)
-    score: Mapped[int] = mapped_column(Integer)  # capital minus starting capital
+    score: Mapped[int] = mapped_column(Integer)
     rank: Mapped[int] = mapped_column(Integer)
 
 
 class TurnGain(Base):
-    """What one startup's price change brought to a team in a turn (private to the team)."""
     __tablename__ = "turn_gains"
     team_id: Mapped[int] = mapped_column(_cascade("teams"), primary_key=True)
     turn_no: Mapped[int] = mapped_column(Integer, primary_key=True)
