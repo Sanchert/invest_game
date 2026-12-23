@@ -73,6 +73,7 @@ function SortableNewsItem({ id, children }) {
 }
 
 export default function ContentEditor({ onRefresh }) {
+  const t = useT();
   const [startups, setStartups] = useState([]);
   const [selectedSlug, setSelectedSlug] = useState('');
   const [form, setForm] = useState(null);
@@ -345,7 +346,7 @@ export default function ContentEditor({ onRefresh }) {
       setStartups(data);
       return data;
     } catch (err) {
-      setStatus({ type: 'error', msg: err.message || 'Не удалось загрузить список' });
+      setStatus({ type: 'error', msg: err.message || t('connectionLost') });
       return [];
     }
   };
@@ -429,7 +430,7 @@ export default function ContentEditor({ onRefresh }) {
   };
 
   const handleSave = async () => {
-    setStatus({ type: 'loading', msg: 'Сохранение...' });
+    setStatus({ type: 'loading', msg: t('editorSaving') });
     try {
       const payload = {
         slug: form.slug,
@@ -455,9 +456,9 @@ export default function ContentEditor({ onRefresh }) {
 
   const handleDelete = async () => {
     if (!selectedSlug) return;
-    if (!window.confirm(`Вы уверены, что хотите навсегда удалить стартап "${form.name}"?`)) return;
+    if (!window.confirm(t('editorDeleteConfirm', { name: form.name }))) return;
 
-    setStatus({ type: 'loading', msg: 'Удаление...' });
+    setStatus({ type: 'loading', msg: t('editorDeleting') });
     try {
       await request(`/startups/${selectedSlug}`, { method: 'DELETE' });
       const data = await fetchStartups();
@@ -472,7 +473,7 @@ export default function ContentEditor({ onRefresh }) {
   };
 
   if (!form) {
-    return <div className="panel">Загрузка библиотеки...</div>;
+    return <div className="panel">{t('editorLoadLibrary')}</div>;
   }
 
   const maxTurn = form.news.length + 1;
@@ -516,8 +517,8 @@ export default function ContentEditor({ onRefresh }) {
     }
     document.body.innerHTML = `
       <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; height:100vh; font-family:sans-serif; text-align:center;">
-        <h1 style="color:#16264A;">Сервер успешно остановлен</h1>
-        <p style="color:#5B6785;">Вы можете закрыть эту вкладку. Окно консоли на ПК тоже можно закрыть.</p>
+        <h1 style="color:#16264A;">${t('editorServerStopped')}</h1>
+        <p style="color:#5B6785;">${t('editorServerStoppedMsg')}</p>
       </div>
     `;
   };
@@ -544,21 +545,21 @@ export default function ContentEditor({ onRefresh }) {
 
         <div className="editor-list">
           <select value={selectedSlug} onChange={(e) => selectStartup(e.target.value, startups)}>
-            <option value="" disabled>Выберите стартап</option>
+            <option value="" disabled>{t('editorSelectPlaceholder')}</option>
             {startups.map(s => (
               <option key={s.slug} value={s.slug}>{s.name} ({s.slug})</option>
             ))}
           </select>
-          <button className="btn secondary small" onClick={createNew}>+ Новый</button>
+          <button className="btn secondary small" onClick={createNew}>+ {t('editorNew')}</button>
         </div>
 
         <div className="field">
-          <span>Slug (уникальный ID)</span>
+          <span>{t('editorSlug')}</span>
           <input value={form.slug} onChange={e => handleChange('slug', e.target.value)} disabled={!!selectedSlug} placeholder="my-awesome-startup" />
         </div>
 
         <div className="field">
-          <span>Название</span>
+          <span>{t('editorName')}</span>
           <input value={form.name} onChange={e => handleChange('name', e.target.value)} />
         </div>
 
@@ -753,14 +754,14 @@ export default function ContentEditor({ onRefresh }) {
           <button className="btn primary" onClick={handleSave}
             disabled={status.type === 'loading' || !form.slug} style={{ flex: 1 }}>
             {status.type === 'loading' && <span className="spinner"></span>}
-            {status.type === 'loading' ? 'Сохранение...' : 'Сохранить стартап'}
+            {status.type === 'loading' ? t('editorSaving') : t('editorSave')}
           </button>
 
           {selectedSlug && (
             <button className="btn danger" onClick={handleDelete}
               disabled={status.type === 'loading'} style={{ width: 'auto', padding: '0 20px' }}>
               {status.type === 'loading' && <span className="spinner"></span>}
-              Удалить
+              {t('editorDelete')}
             </button>
           )}
         </div>

@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useCallback } from 'react';
 import CopyButton from './CopyButton.jsx';
 import { api, isLocalOnly, useServerAddress, useServerConfig } from './connection/index.js';
 import Field, { message } from './Field.jsx';
@@ -99,6 +99,8 @@ function HostForm() {
         turn_seconds: turnSeconds,
         startup_slugs: selectedSlugs, // <--- Массив выбранных слагов
       });
+      // Очищаем старый код при создании новой игры
+      localStorage.removeItem('last_active_room');
       window.location.assign(`/board/${game.room_code}`);
     } catch (err) {
       setError(err.message);
@@ -193,6 +195,66 @@ function AddressBar() {
   );
 }
 
+/** Кнопка "Вернуться в игру" — появляется, если ведущий случайно вышел */
+function ReturnToGameButton() {
+  const t = useT();
+  const [roomCode, setRoomCode] = useState(null);
+  const [show, setShow] = useState(false);
+
+  const checkGame = useCallback(async (code) => {
+    try {
+      const res = await fetch(`/api/games/${code}/board`);
+      if (!res.ok) {
+        // Игра не найдена или завершена — убираем баннер
+        localStorage.removeItem('last_active_room');
+        setShow(false);
+        return;
+      }
+      const data = await res.json();
+      // Игра завершена — убираем баннер
+      if (data.phase === 'FINISHED') {
+        localStorage.removeItem('last_active_room');
+        setShow(false);
+      } else {
+        // Игра существует и не завершена — показываем баннер
+        setShow(true);
+      }
+    } catch {
+      // Ошибка сети — оставляем баннер как есть
+    }
+  }, []);
+
+  useEffect(() => {
+    const lastRoom = localStorage.getItem('last_active_room');
+    if (!lastRoom) {
+      setShow(false);
+      return;
+    }
+    setRoomCode(lastRoom);
+    // Проверяем сразу и затем каждую секунду
+    checkGame(lastRoom);
+    const interval = setInterval(() => checkGame(lastRoom), 1000);
+    return () => clearInterval(interval);
+  }, [checkGame]);
+
+  if (!show || !roomCode) return null;
+
+  const returnToGame = () => {
+    // При успешном возврате убираем сохранённый код
+    localStorage.removeItem('last_active_room');
+    window.location.assign(`/board/${roomCode}`);
+  };
+
+  return (
+    <div className="return-to-game-banner">
+      <p className="muted">{t('returnToGameHint')}</p>
+      <button className="btn primary small" onClick={returnToGame}>
+        {t('returnToGame')}
+      </button>
+    </div>
+  );
+}
+
 export default function Landing() {
   const t = useT();
   const auth = useAuth();
@@ -236,7 +298,7 @@ export default function Landing() {
       </div>
 
       <AddressBar />
-
+      <ReturnToGameButton />
       <div className="landing-grid">
         {isHost ? (
           <div className="host-dashboard">
