@@ -3,6 +3,7 @@ import { useAuth } from './hooks/useAuth.js';
 import Board from './Board.jsx';
 import Landing from './Landing.jsx';
 import Player from './Player.jsx';
+import { useT } from './strings.js'
 
 export default function App() {
   return (
@@ -15,16 +16,17 @@ export default function App() {
 function AppContent() {
   const auth = useAuth();
   const path = window.location.pathname;
+  const t = useT();
 
   if (auth.role === 'loading') {
-    return <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', color: 'white' }}>Загрузка...</div>;
+    return <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', color: 'white' }}>{t('loading')}</div>;
   }
 
   // Защита роута табло
   const board = path.match(/^\/board\/([A-Za-z0-9]+)\/?$/);
   if (board) {
     if (auth.role !== 'host') {
-      return <Landing />; // Ведущий не авторизован — на главную
+      return <Landing />;
     }
     return <Board code={board[1].toUpperCase()} />;
   }

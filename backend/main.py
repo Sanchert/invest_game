@@ -403,7 +403,6 @@ def trade(code: str, body: TradeIn, token: Optional[str] = TeamToken, db: Sessio
 @app.post("/api/games/{code}/insider", response_model=InsiderBought)
 def insider(code: str, token: Optional[str] = TeamToken, db: Session = Depends(get_db)):
     result = game_engine.buy_insider(db, code, token)
-    broadcaster.broadcast(code, {"type": "update"})
     return result
 
 

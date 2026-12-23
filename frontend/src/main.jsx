@@ -5,7 +5,7 @@ import App from './App.jsx';
 import ErrorBoundary from './ErrorBoundary.jsx';
 
 // Версия приложения. МЕНЯЙТЕ ЕЁ КАЖДЫЙ РАЗ, КОГДА ОБНОВЛЯЕТЕ КОД.
-const APP_VERSION = '2.1.1';
+const APP_VERSION = '2.1.3';
 const savedVersion = sessionStorage.getItem('app_version');
 
 if (savedVersion !== APP_VERSION) {

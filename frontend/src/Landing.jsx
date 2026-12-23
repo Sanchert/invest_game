@@ -99,6 +99,7 @@ function HostForm() {
         turn_seconds: turnSeconds,
         startup_slugs: selectedSlugs, // <--- Массив выбранных слагов
       });
+      localStorage.removeItem('last_active_room');
       window.location.assign(`/board/${game.room_code}`);
     } catch (err) {
       setError(err.message);
@@ -308,7 +309,7 @@ export function HostGuideModal({ isOpen, onClose }) {
             <li><code>[img] media/файл.png | !brief Подпись</code> — «декоративная» картинка: не считается за текстовый блок и даёт короткую паузу.</li>
             <li><code>[ul] … [/ul]</code> — маркированный список, пункты начинаются с <code>- </code>.</li>
             <li><code>[ol] … [/ol]</code> — нумерованный список, пункты начинаются с <code>1. </code> или <code>1) </code>.</li>
-            <li><code>[pause]</code> — точка паузы в автопрокрутке: докрутить паузу до низа экрана, выдержать, затем пролистнуть её вверх (следующий заголовок появляется ниже градиентной зоны).</li>
+            <li><code>[pause]</code> — точка паузы в автопрокрутке: докрутить паузу до низа экрана, выдержать, затем пролистнуть её вверх (следующий контент появляется ниже градиентной зоны).</li>
           </ul>
           <p>Если нужно вывести буквальную квадратную скобку в начале строки — экранируйте её: <code>\[</code>.</p>
           <p>Кнопки-иконки тулбара работают с выделением:</p>

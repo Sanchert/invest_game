@@ -31,7 +31,14 @@
     "libraryHint": "Up to {turns} turns and {startups} startups are available.",
     "gameLasts": "The game will last about {n} min.",
     "errLoadStartups": "Failed to load the list of startups.",
-    "errImgFormat": "Unsupported format."
+    "errImgFormat": "Unsupported format.",
+    "editingLock": {
+      "unfinishedGames": "Unfinished games",
+      "finishTheseGames": "These games are blocking startup editing. Finish them to free up your library.",
+      "forceTerminate": "Forcefully terminate game {game_code}?",
+      "returnToGame": "Return to the game",
+      "finish": "Terminate"
+    }
   },
   "lobby": {
     "scanToJoin": "Scan to join",

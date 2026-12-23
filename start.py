@@ -29,7 +29,7 @@ else:
 DEFAULT_PORT = 8080
 LAN_NETWORKS = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")]
 
-TOKEN_FILE = APP_DIR / "tunnel_token.txt"   # API-токен fxTunnel (sk_fxtunnel_...)
+TOKEN_FILE = APP_DIR / ".tunnel_token"   # API-токен fxTunnel (sk_fxtunnel_...)
 URL_RE = re.compile(r"https?://[A-Za-z0-9.-]+\.fxtun\.(?:ru|dev)")
 
 _tunnel_proc: Optional[subprocess.Popen] = None
@@ -415,4 +415,3 @@ def main(argv: Optional[List[str]] = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
-    

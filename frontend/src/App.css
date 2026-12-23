@@ -53,6 +53,8 @@
   --chip-bg: rgba(127, 140, 170, .18);
   --lightbox-backdrop: rgba(8, 12, 24, .92); 
 
+  --games-panel-bg: #fff3f3;
+  --games-panel-border: #f5c6cb;
   /* --ink: #F4F7FC;
   --ink-2: #FFFFFF;
   --ink-3: #2b5692;
@@ -161,6 +163,51 @@ button, input, select, textarea { font: inherit; }
   max-width: 920px; /* для экрана входа игрока */
   margin: 0 auto;
   padding: 32px 16px;
+}
+
+/* ==== ActiveGames: панель незавершённых игр ==== */
+.active-games-panel {
+  border: 1px solid var(--coral-border);
+  background: var(--tip-bg);
+}
+
+.active-games-title {
+  color: var(--error);
+  margin: 0 0 10px 0;
+}
+
+.active-games-hint {
+  font-size: 0.9em;
+  margin-bottom: 10px;
+}
+
+.active-games-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.active-games-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.active-games-item:last-child {
+  margin-bottom: 0;
+}
+
+.active-games-code {
+  flex: 1;
+  min-width: 0;             /* чтобы длинный код не ломал flex */
+}
+
+.active-games-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 /* Когда открыта админка ведущего — расширяем страницу */
@@ -586,8 +633,8 @@ button, input, select, textarea { font: inherit; }
 .editor-array-item input:not([type]) {  flex: 1;  min-height: 36px;  padding: 6px 8px;  border: 1px solid var(--line);  border-radius: 8px;}
 .editor-actions {  display: flex;  gap: 10px;  margin-top: 10px;}
 .btn.secondary {  background: transparent;  color: var(--ink);  border: 1px solid var(--line);}
-.btn.small {  min-height: 36px;  padding: 6px 12px;  font-size: 0.9rem;  width: auto; }
-.btn.danger {  background: transparent;  color: var(--danger);  border: 1px solid var(--danger);  min-height: 36px;  padding: 6px 12px;  font-size: 1.05rem;  width: auto; }
+.btn.small { min-height: 36px; padding: 6px 12px; font-size: 0.9rem; width: auto; }
+.btn.danger { background: transparent; color: var(--danger); border: 1px solid var(--danger); }
 fieldset.content-block { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; margin: 0;}
 fieldset.content-block legend { font-weight: 600; padding: 0 6px; color: var(--muted); }
 
@@ -958,6 +1005,8 @@ button:active:not(:disabled),
   justify-content: center;
   gap: 0.8vw 1.5vw;
   width: 100%;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .legend-item {
@@ -965,7 +1014,10 @@ button:active:not(:disabled),
   align-items: center;
   gap: 0.4vw;
   font-size: clamp(14px, 1.2vw, 22px); 
-  white-space: nowrap;
+  flex-shrink: 1;
+  max-width: 100%;
+  overflow-wrap: break-word;
+  word-break: break-word;
 }
 
 .legend-color {

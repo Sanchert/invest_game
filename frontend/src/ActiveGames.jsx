@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react';
 import { request } from './connection/http.js';
+import { useT } from './strings.js';
 
 export default function ActiveGames({ onRefresh }) {
   const [games, setGames] = useState([]);
+  const t = useT();
 
   const fetchGames = () => {
     request('/games/active')
@@ -15,25 +17,44 @@ export default function ActiveGames({ onRefresh }) {
   }, []);
 
   const finishGame = async (code) => {
-    if (!window.confirm(`Принудительно завершить игру ${code}?`)) return;
+    if (!window.confirm(t('forceTerminate', { game_code: code }))) return;
     await request(`/games/${code}/finish`, { method: 'POST' });
     fetchGames();
-    if (onRefresh) onRefresh(); // Обновляем библиотеку стартапов
+    if (onRefresh) onRefresh();
+  };
+
+  const returnToGame = (code) => {
+    localStorage.removeItem('last_active_room');
+    window.location.assign(`/board/${code}`);
   };
 
   if (games.length === 0) return null;
 
   return (
-    <div className="panel" style={{ border: '1px solid #f5c6cb', background: '#fff3f3' }}>
-      <h3 style={{ color: '#B3261E', margin: '0 0 10px 0' }}>Незавершенные игры</h3>
-      <p className="muted" style={{ fontSize: '0.9em', marginBottom: '10px' }}>
-        Эти игры блокируют редактирование стартапов. Завершите их, чтобы освободить библиотеку.
-      </p>
-      <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+    <div className="panel active-games-panel">
+      <h3 className="active-games-title">{t('unfinishedGames')}</h3>
+      <p className="muted active-games-hint">{t('finishTheseGames')}</p>
+
+      <ul className="active-games-list">
         {games.map(g => (
-          <li key={g.room_code} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-            <span><strong>{g.room_code}</strong> ({g.phase})</span>
-            <button className="btn danger small" onClick={() => finishGame(g.room_code)}>Завершить</button>
+          <li key={g.room_code} className="active-games-item">
+            <span className="active-games-code">
+              <strong>{g.room_code}</strong> ({g.phase})
+            </span>
+            <div className="active-games-actions">
+              <button
+                className="btn primary small"
+                onClick={() => returnToGame(g.room_code)}
+              >
+                {t('returnToGame')}
+              </button>
+              <button
+                className="btn danger small"
+                onClick={() => finishGame(g.room_code)}
+              >
+                {t('finish')}
+              </button>
+            </div>
           </li>
         ))}
       </ul>

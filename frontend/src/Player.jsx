@@ -384,12 +384,15 @@ function TurnView({ code, token, board, me, setMe, run, refreshMe, trader }) {
       const tradeSuccess = await trader.flushAll();
       if (tradeSuccess) {
         const result = await run(() => api.insider(code, token));
-        if (result) setMe(result.me);
+        if (result) {
+          setMe(result.me);
+        } else {
+          await refreshMe();
+        }
       }
     } catch (err) {
       console.error('Ошибка покупки инсайда', err);
     } finally {
-      await refreshMe();
       setBusy(false);
     }
   };
