@@ -130,13 +130,13 @@ function Lobby({ board }) {
 }
 
 const SLIDE_MS = 1200;
-const FIRST_HOLD_MS  = 4000; // пауза на первом экране карточки
-const PAGE_HOLD_MS   = 3000; // минимальная пауза на любом экране
+const FIRST_HOLD_MS  = 4000; // pause on the first screen of the card
+const PAGE_HOLD_MS   = 3000; // minimum pause on any screen
 const PAGE_SCROLL_MS = 800;  // длительность одного плавного скролла
-const BASE_HOLD_MS   = 1000; // база на «осмотр» экрана
-const MS_PER_WORD    = 250;  // скорость чтения (~240 слов/мин)
-const IMAGE_HOLD_MS  = 1500; // добавка на одну полностью видимую картинку
-const BRIEF_HOLD_MS  = 800;  // пауза, если на экране нет «читаемого» контента
+const BASE_HOLD_MS   = 1000; // duration of a single smooth scroll
+const MS_PER_WORD    = 250;  // reading speed (~240 words/min)
+const IMAGE_HOLD_MS  = 1500; // addition for one fully visible image
+const BRIEF_HOLD_MS  = 800;  // pause if there is no "readable" content on the screen
 
 function pageCount(el) {
   const view = el.clientHeight;
@@ -225,11 +225,13 @@ function StartupPanel({ startup, index, turnNo, cardState, reading, onDone }) {
     const countWords = (s) =>
       String(s || '').trim().split(/\s+/).filter(Boolean).length;
 
-    /** Сколько слов/картинок реально видно в текущем вьюпорте. */
-    const measureVisibleContent = () => {
+    /** How many words/images are visible in the given viewport band.
+     *  topOffset / bottomOffset — смещения от верха контейнера (0..clientHeight).
+     *  По умолчанию — весь вьюпорт. */
+    const measureVisibleContent = (topOffset = 0, bottomOffset = null) => {
       const cRect = el.getBoundingClientRect();
-      const viewTop = cRect.top;
-      const viewBottom = cRect.bottom;
+      const viewTop = cRect.top + topOffset;
+      const viewBottom = cRect.top + (bottomOffset == null ? el.clientHeight : bottomOffset);
 
       let words = 0;
       let images = 0;
@@ -287,11 +289,19 @@ function StartupPanel({ startup, index, turnNo, cardState, reading, onDone }) {
       return { words, images };
     };
 
-    const holdForVisible = () => {
+    const holdForVisible = (deltaTop = null) => {
+      const view = el.clientHeight;
+
+      let topOffset = 0;
+      let bottomOffset = view;
+      if (typeof deltaTop === 'number' && deltaTop > 0) {
+        topOffset = Math.max(0, view - deltaTop);
+      }
+
       let words = 0;
       let images = 0;
       try {
-        ({ words, images } = measureVisibleContent());
+        ({ words, images } = measureVisibleContent(topOffset, bottomOffset));
       } catch (err) {
         console.warn('[StartupPanel] measureVisibleContent failed:', err);
         return PAGE_HOLD_MS;
@@ -308,9 +318,36 @@ function StartupPanel({ startup, index, turnNo, cardState, reading, onDone }) {
     };
 
     const getOffsetTop = (node) => {
-      const cRect = el.getBoundingClientRect();
-      const nRect = node.getBoundingClientRect();
-      return nRect.top - cRect.top + el.scrollTop;
+      const elRect = el.getBoundingClientRect();
+      const nodeRect = node.getBoundingClientRect();
+      const scale = el.offsetHeight > 0 ? elRect.height / el.offsetHeight : 1;
+      return (nodeRect.top - elRect.top) / scale + el.scrollTop;
+    };
+
+    const PAUSE_GAP = 24;
+
+    const refreshGeometry = () => {
+      const view = el.clientHeight;
+      const stepPx = Math.max(1, Math.round(view * 0.85));
+      const maxScrollNow = el.scrollHeight - el.clientHeight;
+
+      const pauses = Array.from(el.querySelectorAll('[data-pause="true"]'))
+        .map((node) => {
+          const top = getOffsetTop(node);
+          const cs = getComputedStyle(node);
+          const height = node.offsetHeight
+            + (parseFloat(cs.marginTop) || 0)
+            + (parseFloat(cs.marginBottom) || 0);
+
+          return {
+            top,
+            before: Math.max(0, top - view),
+            after: Math.max(0, Math.min(maxScrollNow, top + height - PAUSE_GAP)),
+          };
+        })
+        .sort((a, b) => a.top - b.top);
+
+      return { view, stepPx, maxScrollNow, pauses };
     };
 
     (async () => {
@@ -325,40 +362,29 @@ function StartupPanel({ startup, index, turnNo, cardState, reading, onDone }) {
         await sleep(80);
         if (cancelled) return;
 
-        const view = el.clientHeight;
-        const stepPx = Math.max(1, Math.round(view * 0.85));
-
-        const pauseNodes = Array.from(el.querySelectorAll('[data-pause="true"]'));
-        const pausePositions = pauseNodes
-          .map((node) => getOffsetTop(node))
-          .sort((a, b) => a - b);
-
-        // Первая пауза — с учётом того, что текст может быть длинным.
         let initialHold = holdForVisible();
         if (initialHold > BRIEF_HOLD_MS) {
           initialHold = Math.max(FIRST_HOLD_MS, initialHold);
         }
-
         await sleep(initialHold);
         if (cancelled) return;
 
-        let current = 0;
-        let pauseIdx = 0;
         let steps = 0;
         const MAX_STEPS = 80;
 
         while (!cancelled && steps < MAX_STEPS) {
-          const maxScrollNow = el.scrollHeight - el.clientHeight;
+          const { view, stepPx, maxScrollNow, pauses } = refreshGeometry();
+          const current = el.scrollTop;
+
           if (current >= maxScrollNow - 2) break;
 
-          const nextPause = pausePositions[pauseIdx];
+          const nextPause = pauses.find((p) => p.after > current + 2);
+
           let target = null;
           let isPauseAfter = false;
 
-          if (nextPause !== undefined) {
-            const before = Math.max(0, Math.min(nextPause - view, maxScrollNow));
-            const after = Math.max(0, Math.min(nextPause, maxScrollNow));
-
+          if (nextPause) {
+            const { before, after } = nextPause;
             if (current < before - 1) {
               const nextNormal = Math.min(current + stepPx, maxScrollNow);
               target = nextNormal >= before - 1 ? before : nextNormal;
@@ -366,8 +392,7 @@ function StartupPanel({ startup, index, turnNo, cardState, reading, onDone }) {
               target = after;
               isPauseAfter = true;
             } else {
-              pauseIdx++;
-              continue;
+              target = Math.min(current + stepPx, maxScrollNow);
             }
           } else {
             target = Math.min(current + stepPx, maxScrollNow);
@@ -375,25 +400,21 @@ function StartupPanel({ startup, index, turnNo, cardState, reading, onDone }) {
 
           if (target === null) break;
           if (Math.abs(target - current) < 1) {
-            if (isPauseAfter) {
-              pauseIdx++;
-              current = target;
-              continue;
-            }
+            if (isPauseAfter) break;
             break;
           }
 
+          const prevTop = el.scrollTop;
           await animateScroll(target, PAGE_SCROLL_MS);
-          current = el.scrollTop;
+          const deltaTop = Math.abs(el.scrollTop - prevTop);
           steps++;
 
-          if (isPauseAfter) pauseIdx++;
-
-          await sleep(holdForVisible());
+          await sleep(holdForVisible(deltaTop));
           if (cancelled) return;
         }
 
         if (steps > 0 && el.scrollTop > 0) {
+          const { stepPx } = refreshGeometry();
           const speed = stepPx / PAGE_SCROLL_MS;
           const reverseMs = Math.max(300, Math.min(6000, el.scrollTop / speed));
           await animateScroll(0, reverseMs);

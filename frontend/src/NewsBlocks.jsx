@@ -81,6 +81,10 @@ export default function NewsBlocks({ text, zoomable = false }) {
           );
         }
 
+        if (b.type === 'pause') {
+          return <div key={i} className="news-pause" data-pause="true" />;
+        }
+
         return <p key={i} className="news-paragraph">{b.text}</p>;
       })}
 

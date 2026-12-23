@@ -1,5 +1,5 @@
 :root {
-  /* --ink: #16264A;
+  --ink: #16264A;
   --ink-2: #1F3462;
   --ink-3: #2C4580;
   --paper: #EDF1F7;
@@ -33,27 +33,27 @@
   --on-ink-tint-strong: rgba(255, 255, 255, .18);
   --on-ink-border: rgba(255, 255, 255, .15);
   --on-ink-border-strong: rgba(255, 255, 255, .25);
-  --on-ink-hover: rgba(255, 255, 255, .22); */
+  --on-ink-hover: rgba(255, 255, 255, .22);
 
   /* Hover и лёгкие тинты на светлых поверхностях */
-  /* --surface-hover: rgba(22, 38, 74, .08);
+  --surface-hover: rgba(22, 38, 74, .08);
   --surface-tint: rgba(0, 0, 0, .03);
-  --surface-tint-hover: rgba(0, 0, 0, .05); */
+  --surface-tint-hover: rgba(0, 0, 0, .05);
 
   /* Tint-варианты палитры */
-  /* --teal-tint: rgba(0, 166, 166, .08);
+  --teal-tint: rgba(0, 166, 166, .08);
   --coral-border: rgba(242, 95, 92, .4);
-  --coral-tint: rgba(242, 95, 92, .06); */
+  --coral-tint: rgba(242, 95, 92, .06);
 
   /* Полупрозрачные fixed-бары на телефоне (это --paper с alpha) */
-  /* --bar-bg: rgba(237, 241, 247, .96);
-  --bar-bg-solid: rgba(237, 241, 247, .98); */
+  --bar-bg: rgba(237, 241, 247, .96);
+  --bar-bg-solid: rgba(237, 241, 247, .98);
 
   /* Чипы и лайтбокс */
-  /* --chip-bg: rgba(127, 140, 170, .18);
-  --lightbox-backdrop: rgba(8, 12, 24, .92);  */
+  --chip-bg: rgba(127, 140, 170, .18);
+  --lightbox-backdrop: rgba(8, 12, 24, .92); 
 
-  --ink: #F4F7FC;
+  /* --ink: #F4F7FC;
   --ink-2: #FFFFFF;
   --ink-3: #2b5692;
   --paper: #dbe5f1;
@@ -101,7 +101,7 @@
   --bar-bg-solid: rgba(237, 242, 248, .98);
 
   --chip-bg: rgba(127, 140, 170, .18);
-  --lightbox-backdrop: rgba(8, 12, 24, .92);
+  --lightbox-backdrop: rgba(8, 12, 24, .92); */
 
   --radius: 14px;
   font-family: "Avenir Next", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -1550,7 +1550,7 @@ button:active:not(:disabled),
 }
 
 .news-pause {
-  height: 0;
+  height: 24px;
   margin: 0;
   padding: 0;
   border: 0;
