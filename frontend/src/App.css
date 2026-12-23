@@ -812,14 +812,19 @@ button:active:not(:disabled),
   justify-content: center;
   gap: 0.8vw 1.5vw;
   width: 100%;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .legend-item {
   display: flex;
   align-items: center;
   gap: 0.4vw;
-  font-size: clamp(14px, 1.2vw, 22px); 
-  white-space: nowrap;
+  font-size: clamp(14px, 1.2vw, 22px);
+  flex-shrink: 1;
+  max-width: 100%;
+  overflow-wrap: break-word;
+  word-break: break-word;
 }
 
 .legend-color {
