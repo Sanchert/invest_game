@@ -116,7 +116,7 @@ function HostForm() {
       
       {maxTurnAvailable > 0 && (
         <p className="field-hint">
-          Доступно ходов: {maxTurnAvailable}. Выбрано стартапов: {selectedSlugs.length} из {availableStartups.length}.
+          {t('libraryInfo', { maxTurn: maxTurnAvailable, selected: selectedSlugs.length, total: availableStartups.length })}
         </p>
       )}
 
