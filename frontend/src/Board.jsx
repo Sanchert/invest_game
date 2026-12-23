@@ -11,11 +11,13 @@ import { formatClock, startupColor } from './ui.js';
 import { useT } from './strings.js';
 import { useGameStream } from './hooks/useGameStream.js';
 
-function LeaveBoard({ phase }) {
+function LeaveBoard({ phase, code }) {
   const t = useT();
   const leave = () => {
     const running = phase === PHASE.TURN || phase === PHASE.RESULTS;
     if (running && !window.confirm(t('leaveBoardConfirm'))) return;
+    // Сохраняем код комнаты перед выходом, чтобы можно было вернуться
+    localStorage.setItem('last_active_room', code);
     window.location.assign('/');
   };
   return <button className="leave-board" onClick={leave}>{t('leaveBoard')}</button>;
@@ -53,13 +55,13 @@ export default function Board({ code }) {
     return (
       <div className="board board-center">
         <p className="board-message">{message}</p>
-        <LeaveBoard phase={PHASE.LOBBY} />
+        <LeaveBoard phase={PHASE.LOBBY} code={code} />
       </div>
     );
   }
   return (
     <div className="board">
-      <LeaveBoard phase={board.phase} />
+      <LeaveBoard phase={board.phase} code={code} />
       {error && <div className="banner" role="status">{t('connectionLost')}</div>}
       {board.phase === PHASE.LOBBY && <Lobby board={board} />}
       {board.phase === PHASE.TURN && (

@@ -87,6 +87,8 @@ const en = {
   loading: 'Loading…',
   leaveBoard: 'Leave board',
   leaveBoardConfirm: 'The game keeps running. You can reopen this board with the same room code. Leave the board?',
+  returnToGameHint: 'You left the board. Return to your game?',
+  returnToGame: 'Return to game',
 
   // validation
   errRequired: 'Fill this in.',
@@ -195,6 +197,8 @@ const ru = {
   loading: 'Загрузка…',
   leaveBoard: 'Выйти с табло',
   leaveBoardConfirm: 'Игра продолжится. Табло можно открыть снова по тому же коду комнаты. Выйти с табло?',
+  returnToGameHint: 'Вы вышли с табло. Вернуться в игру?',
+  returnToGame: 'Вернуться в игру',
   
   // validation
   errRequired: 'Заполните поле.',
