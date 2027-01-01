@@ -210,13 +210,13 @@ export default function Landing() {
         <div className="header-actions">
           <button
             type="button"
-            className="rules-trigger-btn"
+            className="rules-trigger-btn rules-btn"
             onClick={() => setShowRules(true)}
-            title={t('rules')}
-            aria-label={t('rules')}
+            title={t('rulesModal')}
+            aria-label={t('rulesModal')}
           >
             <span className="icon icon--rules" aria-hidden="true" />
-            <span className="rules-btn-label">{t('rules') || 'Как играть'}</span>
+            <span className="rules-btn-label">{t('rulesModal')}</span>
           </button>
 
           {isHost && (
@@ -262,6 +262,7 @@ export default function Landing() {
 }
 
 export function HostGuideModal({ isOpen, onClose }) {
+  const t = useT();
   useEffect(() => {
     const handleEsc = (e) => {
       if (e.key === 'Escape') onClose();
@@ -282,77 +283,77 @@ export function HostGuideModal({ isOpen, onClose }) {
     <div className="rules-overlay" onClick={onClose}>
       <div className="rules-content" onClick={(e) => e.stopPropagation()}>
         <div className="rules-header">
-          <h2>Гайд ведущего</h2>
-          <button className="rules-close" onClick={onClose} aria-label="Закрыть">✕</button>
+          <h2>{t('hostGuide')}</h2>
+          <button className="rules-close" onClick={onClose} aria-label={t('close')}>✕</button>
         </div>
 
         <div className="rules-body">
-          <h3>1. Библиотека стартапов и цены</h3>
-          <p>В блоке «Управление стартапами» можно выбрать существующий стартап, создать новый (<b>+ Новый</b>), сохранить или удалить.</p>
+          <h3>{t('hostGuideSection1')}</h3>
+          <p>{t('hostGuideSection1Text')}</p>
           <ul>
-            <li><b>Slug</b> — уникальный идентификатор (латиница, цифры, дефис), после создания не меняется.</li>
-            <li><b>Стартовая цена (P0)</b> — цена до первого хода. Редактируется по кнопке с карандашом.</li>
-            <li><b>Ход 1 · Описание</b> — описание стартапа на первом ходу и «Цена после хода» (P1).</li>
-            <li><b>Новости (ходы 2..N)</b> — карточки новостей. Порядок задаётся перетаскиванием за ручку <b>⋮⋮</b>; ход определяется позицией карточки. В каждой карточке задаётся своя «Цена после хода».</li>
-            <li><b>Количество ходов</b> = 1 (описание) + число карточек новостей.</li>
-            <li><b>Инсайды</b> доступны со 2-го хода; ход указывается в поле слева (от 2 до последнего хода).</li>
+            <li><b>Slug</b> — {t('hostGuideSlug')}</li>
+            <li><b>{t('hostGuideStartPrice')}</b> — {t('hostGuideStartPriceText')}</li>
+            <li><b>{t('hostGuideTurn1')}</b> — {t('hostGuideTurn1Text')}</li>
+            <li><b>{t('hostGuideNews')}</b> — {t('hostGuideNewsText')}</li>
+            <li><b>{t('hostGuideTurns')}</b> — {t('hostGuideTurnsText')}</li>
+            <li><b>{t('hostGuideInsiders')}</b> — {t('hostGuideInsidersText')}</li>
           </ul>
-          <p>Карточки описания и новостей имеют два режима: просмотр и редактирование. Карандаш — перейти в редактирование, галочка — закончить. В режиме просмотра отображается итоговый рендер с разметкой и картинками.</p>
-          <p>Незавершённые игры блокируют редактирование и удаление стартапов. Если виден блок «Незавершённые игры» — завершите их кнопкой <b>Завершить</b>, чтобы освободить библиотеку.</p>
+          <p>{t('hostGuideSection1Mode')}</p>
+          <p>{t('hostGuideSection1Block')}</p>
 
-          <h3>2. Разметка описаний и новостей</h3>
-          <p>В текстовых полях поддерживаются теги в начале строки:</p>
+          <h3>{t('hostGuideSection2')}</h3>
+          <p>{t('hostGuideSection2Text')}</p>
           <ul>
-            <li><code>[title] Текст</code> — заголовок.</li>
-            <li><code>[sub] Текст</code> — подзаголовок.</li>
-            <li><code>[img] media/файл.png | Подпись</code> — картинка с необязательной подписью.</li>
-            <li><code>[img] media/файл.png | !brief Подпись</code> — «декоративная» картинка: не считается за текстовый блок и даёт короткую паузу.</li>
-            <li><code>[ul] … [/ul]</code> — маркированный список, пункты начинаются с <code>- </code>.</li>
-            <li><code>[ol] … [/ol]</code> — нумерованный список, пункты начинаются с <code>1. </code> или <code>1) </code>.</li>
-            <li><code>[pause]</code> — точка паузы в автопрокрутке: докрутить паузу до низа экрана, выдержать, затем пролистнуть её вверх (следующий контент появляется ниже градиентной зоны).</li>
+            <li><code>[title] Текст</code> — {t('hostGuideTitle')}</li>
+            <li><code>[sub] Текст</code> — {t('hostGuideSub')}</li>
+            <li><code>[img] media/файл.png | Подпись</code> — {t('hostGuideImg')}</li>
+            <li><code>[img] media/файл.png | !brief Подпись</code> — {t('hostGuideImgBrief')}</li>
+            <li><code>[ul] … [/ul]</code> — {t('hostGuideUl')}</li>
+            <li><code>[ol] … [/ol]</code> — {t('hostGuideOl')}</li>
+            <li><code>[pause]</code> — {t('hostGuidePause')}</li>
           </ul>
-          <p>Если нужно вывести буквальную квадратную скобку в начале строки — экранируйте её: <code>\[</code>.</p>
-          <p>Кнопки-иконки тулбара работают с выделением:</p>
+          <p>{t('hostGuideEscape')}</p>
+          <p>{t('hostGuideToolbar')}</p>
           <ul>
-            <li><b>H1 / H2</b> — добавляют <code>[title]</code> / <code>[sub]</code> в начало каждой выделенной непустой строки; без выделения вставляют заготовку в позицию курсора.</li>
-            <li><b>Списки</b> — превращают каждую выделенную строку в пункт <code>[ul]</code> / <code>[ol]</code>; без выделения вставляют шаблонный список.</li>
-            <li><b>Картинка</b> — открывает выбор файла и вставляет <code>[img]</code> в позицию курсора, не заменяя выделенный текст.</li>
+            <li><b>H1 / H2</b> — {t('hostGuideH1H2')}</li>
+            <li><b>{t('hostGuideLists')}</b> — {t('hostGuideListsText')}</li>
+            <li><b>{t('hostGuideImgBtn')}</b> — {t('hostGuideImgBtnText')}</li>
           </ul>
 
-          <h3>3. Картинки</h3>
-          <p>Кнопка-иконка картинки загружает файл в папку <code>media/</code> рядом с <code>InvestGame.exe</code> и вставляет тег <code>[img]</code>.</p>
-          <p>Допустимые форматы: png, jpg/jpeg, webp, gif. Имя файла: латиница/кириллица, цифры, <code>_</code>, <code>-</code>, <code>.</code>; без пробелов и символов <code>&lt;&gt;:"/\|?*</code>.</p>
-          <p>Одинаковые файлы не дублируются. Если имя уже занято другим содержимым, к нему добавится короткий хеш.</p>
-          <p>Модификатор <code>!brief</code> в подписи делает картинку «декоративной»: на табло она получает короткую паузу (800 мс), а её подпись не учитывается в расчёте времени чтения.</p>
+          <h3>{t('hostGuideSection3')}</h3>
+          <p>{t('hostGuideSection3Text')}</p>
+          <p>{t('hostGuideSection3Format')}</p>
+          <p>{t('hostGuideSection3Dedup')}</p>
+          <p>{t('hostGuideSection3Brief')}</p>
 
-          <h3>4. Создание игры</h3>
-          <p>В блоке «Открыть табло» укажите количество ходов, длительность хода и выберите стартапы. Нажмите «Создать игру» — откроется табло с QR-кодом и кодом комнаты.</p>
-          <p>Игроки сканируют QR или вводят код комнаты на своих телефонах.</p>
+          <h3>{t('hostGuideSection4')}</h3>
+          <p>{t('hostGuideSection4Text')}</p>
+          <p>{t('hostGuideSection4Players')}</p>
 
-          <h3>5. Ход игры</h3>
-          <p>На табло карточки стартапов сменяются автоматически; текст прокручивается с паузами под скорость чтения. Тег <code>[pause]</code> задаёт принудительную остановку, а <code>!brief</code> у картинки — короткую паузу.</p>
-          <p>В админке видно, сколько команд уже завершили ход. При необходимости игру можно завершить досрочно кнопкой «Завершить» в списке активных игр.</p>
-          <p>На экране игрока торговля накапливается локально и отправляется на сервер при подтверждении хода. Если сервер отклонил сделку (не хватает средств), ход не завершается, а баланс подтягивается с сервера.</p>
+          <h3>{t('hostGuideSection5')}</h3>
+          <p>{t('hostGuideSection5Text')}</p>
+          <p>{t('hostGuideSection5Admin')}</p>
+          <p>{t('hostGuideSection5Trade')}</p>
 
-          <h3>6. Результаты и финал</h3>
-          <p>После каждого хода на табло показываются новые цены, рейтинг и график капитала. В конце игры — итоговый рейтинг, график капитала, история цен и число купленных инсайдов.</p>
+          <h3>{t('hostGuideSection6')}</h3>
+          <p>{t('hostGuideSection6Text')}</p>
 
-          <h3>7. Остановка и сброс</h3>
-          <p>Остановить сервер можно кнопкой «Остановить сервер и выйти» в админке или закрытием окна консоли.</p>
-          <p>Данные хранятся рядом с <code>InvestGame.exe</code>: <code>game.db</code> (база), <code>.host_token</code> (токен ведущего), <code>media/</code> (картинки).</p>
-          <p>Чтобы начать с чистого листа, удалите <code>game.db</code>, <code>.host_token</code> и при необходимости папку <code>media/</code>, затем запустите игру заново.</p>
+          <h3>{t('hostGuideSection7')}</h3>
+          <p>{t('hostGuideSection7Text')}</p>
+          <p>{t('hostGuideSection7Data')}</p>
+          <p>{t('hostGuideSection7Reset')}</p>
 
-          <h3>8. Частые проблемы</h3>
+          <h3>{t('hostGuideSection8')}</h3>
           <ul>
-            <li><b>Телефоны не видят сервер</b>: проверьте, что устройства в одной сети, брандмауэр разрешает приложение, в роутере не включена изоляция клиентов.</li>
-            <li><b>Картинка не загрузилась</b>: проверьте формат, имя файла и размер (до 5 МБ).</li>
-            <li><b>Закрылась вкладка ведущего</b>: откройте заново ссылку с токеном из консоли (<code>/#host_token=...</code>).</li>
-            <li><b>Стартап не редактируется / не удаляется</b>: есть незавершённая игра — завершите её в блоке «Незавершённые игры».</li>
+            <li><b>{t('hostGuidePhone')}</b> — {t('hostGuidePhoneText')}</li>
+            <li><b>{t('hostGuideImgError')}</b> — {t('hostGuideImgErrorText')}</li>
+            <li><b>{t('hostGuideTab')}</b> — {t('hostGuideTabText')}</li>
+            <li><b>{t('hostGuideEdit')}</b> — {t('hostGuideEditText')}</li>
           </ul>
         </div>
 
         <div className="rules-footer">
-          <button className="rules-btn" onClick={onClose}>Понятно</button>
+          <button className="rules-btn" onClick={onClose}>{t('gotIt')}</button>
         </div>
       </div>
     </div>,

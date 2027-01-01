@@ -30,7 +30,7 @@ export default function Player({ code }) {
             <button type="button"
               className="rules-trigger-btn mobile-icon"
               onClick={() => setShowRules(true)}
-              title={t('rules') || 'Правила'}>
+              title={t('rulesModal') || 'Правила'}>
               ?
             </button>
           </div>
