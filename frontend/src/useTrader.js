@@ -36,7 +36,7 @@ export function useTrader({ me, prices, send, setMe, refresh, pausedRef }) {
 
   const flushAll = useCallback(async () => {
     if (flushing.current) return false;
-    
+
     let ids = Object.keys(unsent.current).filter(id => unsent.current[id] !== 0);
     if (ids.length === 0) return true;
 
@@ -51,11 +51,11 @@ export function useTrader({ me, prices, send, setMe, refresh, pausedRef }) {
     try {
       for (const id of ids) {
         const delta = unsent.current[id];
-        
+
         try {
           // Отправляем запрос (функция send должна выбрасывать ошибку при неудаче)
           const confirmed = await send(Number(id), delta);
-          
+
           if (confirmed) {
             unsent.current[id] = 0;
             setMe(confirmed);

@@ -12,7 +12,7 @@ export function LangProvider({ children }) {
     setLangGlobal(lang);
     try {
       sessionStorage.setItem(LANG_KEY, lang);
-    } catch {}
+    } catch { }
   }, [lang]);
 
   const setLang = (next) => {

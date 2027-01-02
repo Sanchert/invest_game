@@ -16,7 +16,7 @@ const STORAGE_KEY = 'host_form_values';
 
 function HostForm() {
   const t = useT();
-  
+
   // --- 1. Состояния для стартапов ---
   const [availableStartups, setAvailableStartups] = useState([]);
   const [selectedSlugs, setSelectedSlugs] = useState([]);
@@ -28,16 +28,16 @@ function HostForm() {
         const parsed = JSON.parse(saved);
         // Убрали проверку на parsed.startups, так как теперь это массив
         if (parsed.turns && parsed.minutes && parsed.seconds) return parsed;
-      } catch {}
+      } catch { }
     }
     return { turns: '3', minutes: '10', seconds: '0' };
   };
-  
+
   const [values, setValues] = useState(loadDefault);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const config = useServerConfig();
-  
+
   // Загружаем список всех стартапов при старте
   useEffect(() => {
     request('/startups')
@@ -67,17 +67,17 @@ function HostForm() {
   }, [maxTurnAvailable]);
 
   const toggleStartup = (slug) => {
-    setSelectedSlugs(prev => 
+    setSelectedSlugs(prev =>
       prev.includes(slug) ? prev.filter(s => s !== slug) : [...prev, slug]
     );
   };
 
   const library = { turnsAvailable: maxTurnAvailable || config.turns_available, startupsAvailable: availableStartups.length || config.startups_available };
-  
+
   // Создаем объект для валидации, подставляя длину выбранных стартапов
   const validationValues = { ...values, startups: selectedSlugs.length };
   const { errors, valid, turnSeconds, totalSeconds } = validateGameForm(validationValues, library);
-  
+
   // Дополнительная валидация: должен быть выбран хотя бы 1 стартап
   const isFormValid = valid && selectedSlugs.length > 0;
 
@@ -113,14 +113,14 @@ function HostForm() {
     <form className="panel" onSubmit={submit} noValidate>
       <h2>{t('hostTitle')}</h2>
       <p className="muted">{t('hostText')}</p>
-      
+
       {maxTurnAvailable > 0 && (
-        <p className="field-hint">{t('startupsSelected', {available: maxTurnAvailable, selected: selectedSlugs.length, total: availableStartups.length})}</p>
+        <p className="field-hint">{t('startupsSelected', { available: maxTurnAvailable, selected: selectedSlugs.length, total: availableStartups.length })}</p>
       )}
 
       <Field id="host-turns" label={t('turns')} inputMode="numeric" value={values.turns}
         onChange={set('turns')} error={errors.turns} />
-        
+
       <fieldset className="field">
         <legend>{t('turnLength')}</legend>
         <div className="inline">
@@ -135,20 +135,20 @@ function HostForm() {
       {/* --- Список стартапов с чекбоксами --- */}
       <details className="startup-details">
         <summary>
-          {t('inGameStartups', {selected: selectedSlugs.length, total: availableStartups.length})}
+          {t('inGameStartups', { selected: selectedSlugs.length, total: availableStartups.length })}
         </summary>
 
         <div className="startup-controls">
-          <button 
-            type="button" 
-            className="btn secondary small" 
+          <button
+            type="button"
+            className="btn secondary small"
             onClick={() => setSelectedSlugs(availableStartups.map(s => s.slug))}
           >
             {t('selectAll')}
           </button>
-          <button 
-            type="button" 
-            className="btn secondary small" 
+          <button
+            type="button"
+            className="btn secondary small"
             onClick={() => setSelectedSlugs([])}
           >
             {t('removeAll')}
@@ -158,13 +158,13 @@ function HostForm() {
         <div className="startup-list">
           {availableStartups.map(s => (
             <label key={s.slug} className="startup-item">
-              <input 
-                type="checkbox" 
-                checked={selectedSlugs.includes(s.slug)} 
-                onChange={() => toggleStartup(s.slug)} 
+              <input
+                type="checkbox"
+                checked={selectedSlugs.includes(s.slug)}
+                onChange={() => toggleStartup(s.slug)}
               />
               <span>{s.name}</span>
-              <small>{t('availableTurns', {availableTurns: s.news.length + 1})}</small>
+              <small>{t('availableTurns', { availableTurns: s.news.length + 1 })}</small>
             </label>
           ))}
         </div>
@@ -173,7 +173,7 @@ function HostForm() {
       {valid && <p className="field-hint">{t('gameLasts', { n: Math.max(1, Math.round(totalSeconds / 60)) })}</p>}
       {error && <p className="error" role="alert">{error}</p>}
       {selectedSlugs.length === 0 && <p className="error">{t('selectAtLeastOne')}</p>}
-      
+
       <button className="btn primary" disabled={!isFormValid || busy}>{t('createGame')}</button>
     </form>
   );

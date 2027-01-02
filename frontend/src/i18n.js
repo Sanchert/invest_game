@@ -146,7 +146,7 @@ export function initialLang() {
       const saved = sessionStorage.getItem('game_lang');
       if (saved && LANGUAGES.includes(saved)) return saved;
     }
-  } catch {}
+  } catch { }
 
   if (typeof window !== 'undefined') {
     const requested = new URLSearchParams(window.location.search).get('lang');

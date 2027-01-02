@@ -27,7 +27,7 @@ function LeaveBoard({ phase, room_code }) {
 
 export default function Board({ code }) {
   const t = useT();
-  
+
   // 1. Заменяем usePoll на обычные состояния
   const [board, setBoard] = useState(null);
   const [error, setError] = useState(null);
@@ -111,7 +111,7 @@ function Lobby({ board }) {
       </div>
 
       <div className="room-code-container">
-        <p className="address-text">{t('address', { address: displayAddress(base)})}</p>
+        <p className="address-text">{t('address', { address: displayAddress(base) })}</p>
         <p className="room-code">{board.room_code}</p>
       </div>
 
@@ -131,13 +131,13 @@ function Lobby({ board }) {
 }
 
 const SLIDE_MS = 1200;
-const FIRST_HOLD_MS  = 4000; // pause on the first screen of the card
-const PAGE_HOLD_MS   = 3000; // minimum pause on any screen
+const FIRST_HOLD_MS = 4000; // pause on the first screen of the card
+const PAGE_HOLD_MS = 3000; // minimum pause on any screen
 const PAGE_SCROLL_MS = 800;  // длительность одного плавного скролла
-const BASE_HOLD_MS   = 1000; // duration of a single smooth scroll
-const MS_PER_WORD    = 250;  // reading speed (~240 words/min)
-const IMAGE_HOLD_MS  = 1500; // addition for one fully visible image
-const BRIEF_HOLD_MS  = 800;  // pause if there is no "readable" content on the screen
+const BASE_HOLD_MS = 1000; // duration of a single smooth scroll
+const MS_PER_WORD = 250;  // reading speed (~240 words/min)
+const IMAGE_HOLD_MS = 1500; // addition for one fully visible image
+const BRIEF_HOLD_MS = 800;  // pause if there is no "readable" content on the screen
 
 function pageCount(el) {
   const view = el.clientHeight;
@@ -437,7 +437,7 @@ function StartupPanel({ startup, index, turnNo, cardState, reading, onDone }) {
     };
   }, [reading, text]);
 
-    return (
+  return (
     <article
       className={`startup-panel ${startup.open ? '' : 'is-closed'} ${cardState}`}
       style={{ '--accent': startupColor(index) }}
@@ -529,7 +529,7 @@ function TurnView({ board }) {
         setTransition(true);
         setPhase('read');
       });
-      
+
       return () => cancelAnimationFrame(frame2);
     });
 
@@ -555,7 +555,7 @@ function TurnView({ board }) {
         <div
           ref={trackRef}
           className={`startup-track ${phase === 'snap' ? 'snapping' : ''}`}
-          style={{ 
+          style={{
             '--active-idx': activeIdx,
             '--slide-duration': `${SLIDE_MS}ms`,
             transition: transition ? `transform var(--slide-duration) cubic-bezier(0.25, 1, 0.5, 1)` : 'none'
@@ -577,7 +577,7 @@ function TurnView({ board }) {
                 cardState={cardState}
                 reading={!loop || (phase === 'read' && i === activeIdx)}
                 onDone={loop ? advance : undefined}
-                // isSnapping={phase === 'snap'}
+              // isSnapping={phase === 'snap'}
               />
             );
           })}

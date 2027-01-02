@@ -524,13 +524,13 @@ export default function ContentEditor({ onRefresh }) {
     `;
   };
 
-    const toolbar = (target) => (
+  const toolbar = (target) => (
     <div className="rich-toolbar">
-      <IconButton icon="h1"    label={t('toolbar.title')}  onClick={() => insertTitle(target)} />
-      <IconButton icon="h2"    label={t('toolbar.sub')}    onClick={() => insertSub(target)} />
-      <IconButton icon="image" label={t('toolbar.image')}  onClick={() => openImagePicker(target)} />
-      <IconButton icon="ul"    label={t('toolbar.ul')}    onClick={() => insertUl(target)} />
-      <IconButton icon="ol"    label={t('toolbar.ol')}    onClick={() => insertOl(target)} />
+      <IconButton icon="h1" label={t('toolbar.title')} onClick={() => insertTitle(target)} />
+      <IconButton icon="h2" label={t('toolbar.sub')} onClick={() => insertSub(target)} />
+      <IconButton icon="image" label={t('toolbar.image')} onClick={() => openImagePicker(target)} />
+      <IconButton icon="ul" label={t('toolbar.ul')} onClick={() => insertUl(target)} />
+      <IconButton icon="ol" label={t('toolbar.ol')} onClick={() => insertOl(target)} />
     </div>
   );
 
