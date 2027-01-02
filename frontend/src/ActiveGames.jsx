@@ -9,7 +9,7 @@ export default function ActiveGames({ onRefresh }) {
   const fetchGames = () => {
     request('/games/active')
       .then(data => setGames(data))
-      .catch(() => {});
+      .catch(() => { });
   };
 
   useEffect(() => {

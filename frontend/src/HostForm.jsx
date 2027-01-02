@@ -18,7 +18,7 @@ export default function HostForm() {
       try {
         const parsed = JSON.parse(saved);
         if (parsed.turns && parsed.minutes && parsed.seconds) return parsed;
-      } catch {}
+      } catch { }
     }
     return { turns: '3', minutes: '10', seconds: '0' };
   };

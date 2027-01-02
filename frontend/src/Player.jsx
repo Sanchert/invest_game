@@ -30,7 +30,7 @@ export default function Player({ code }) {
             <button type="button"
               className="rules-trigger-btn mobile-icon"
               onClick={() => setShowRules(true)}
-              title={t('rules') || 'Правила'}>
+              title={t('rulesModal') || 'Правила'}>
               ?
             </button>
           </div>
@@ -607,11 +607,11 @@ function FinalView({ board, me, code }) {
       )}
       {chart && Array.isArray(chart.price_turns) && chart.price_turns.length > 0
         && Array.isArray(chart.startups) && chart.startups.length > 0 && (
-        <div className="panel">
-          <h2>{t('priceChartTitle')}</h2>
-          <PriceChart startups={chart.startups} price_turns={chart.price_turns} />
-        </div>
-      )}
+          <div className="panel">
+            <h2>{t('priceChartTitle')}</h2>
+            <PriceChart startups={chart.startups} price_turns={chart.price_turns} />
+          </div>
+        )}
       <button className="btn ghost" onClick={() => {
         sessionStorage.removeItem(STORAGE_CODE);
         sessionStorage.removeItem(STORAGE_NAME);
