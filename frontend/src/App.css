@@ -127,11 +127,16 @@ button, input, select, textarea { font: inherit; }
 
 /* ---------- shared controls ---------- */
 .btn { display: block; width: 100%; min-height: 52px; padding: 12px 18px; border: 0; border-radius: var(--radius);
-  font-weight: 700; font-size: 1.05rem; cursor: pointer; background: var(--ink); color: var(--on-ink); }
+  font-weight: 700; font-size: 1.05rem; cursor: pointer; background: var(--ink); color: var(--on-ink);
+  transition: filter 0.15s ease, background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease; }
 .btn.primary { background: var(--coin); color: var(--ink); }
+.btn.primary:hover:not(:disabled) { filter: brightness(1.1); }
 .btn.coral { background: var(--coral); color: var(--on-accent); }
+.btn.coral:hover:not(:disabled) { filter: brightness(1.1); }
 .btn.ghost { background: transparent; color: var(--ink); border: 2px solid var(--ink); }
+.btn.ghost:hover:not(:disabled) { background: var(--surface-hover); }
 .btn.link { background: none; color: var(--muted); min-height: 44px; font-weight: 500; }
+.btn.link:hover:not(:disabled) { color: var(--ink); }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
 .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; display: flex; flex-direction: column; gap: 12px; }
 .panel.center { align-items: center; text-align: center; }
@@ -633,8 +638,10 @@ button, input, select, textarea { font: inherit; }
 .editor-array-item input:not([type]) {  flex: 1;  min-height: 36px;  padding: 6px 8px;  border: 1px solid var(--line);  border-radius: 8px;}
 .editor-actions {  display: flex;  gap: 10px;  margin-top: 10px;}
 .btn.secondary {  background: transparent;  color: var(--ink);  border: 1px solid var(--line);}
+.btn.secondary:hover:not(:disabled) { background: var(--surface-hover); }
 .btn.small { min-height: 36px; padding: 6px 12px; font-size: 0.9rem; width: auto; }
 .btn.danger { background: transparent; color: var(--danger); border: 1px solid var(--danger); }
+.btn.danger:hover:not(:disabled) { background: var(--danger); color: var(--on-accent); }
 fieldset.content-block { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; margin: 0;}
 fieldset.content-block legend { font-weight: 600; padding: 0 6px; color: var(--muted); }
 
